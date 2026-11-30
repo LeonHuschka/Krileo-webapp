@@ -16,6 +16,8 @@ import type {
   ContentInspo,
   ContentKind,
   ContentMember,
+  NicheAnchor,
+  NicheFrame,
 } from "@/lib/content/types";
 
 export type ActionResult = { error?: string };
@@ -665,5 +667,109 @@ export async function createRequest(fd: FormData): Promise<ActionResult> {
       .eq("id", inspo.id);
     refresh();
     redirect(`/social/planung?p=${memberId}`);
+  });
+}
+
+// ── Niches ────────────────────────────────────────────────────────────
+
+/** "32,3 Mio", "594K", "5.411", "1.2M" → number; empty → null. */
+function count(raw: string): number | null {
+  const s = raw.toLowerCase().replace(/\s/g, "");
+  if (!s) return null;
+  const factor = /mio|m$/.test(s) ? 1e6 : /k$|tsd/.test(s) ? 1e3 : 1;
+  const digits = s.replace(/[^\d.,]/g, "");
+  // Plain counts use dots/commas as thousands separators ("5.411");
+  // with a unit they are decimals ("32,3 Mio", "1.2M").
+  let d = digits.replace(/[.,]/g, "");
+  if (factor > 1) {
+    d = digits.includes(",")
+      ? digits.replace(/\./g, "").replace(",", ".")
+      : /^\d+\.\d{1,2}$/.test(digits)
+        ? digits
+        : digits.replace(/\./g, "");
+  }
+  const n = Number(d);
+  return Number.isFinite(n) ? Math.round(n * factor) : null;
+}
+
+function accountFromUrl(url: string): string {
+  const m = url.match(/instagram\.com\/([^/?#]+)\/(?:reel|p)\//);
+  return m && !["reel", "p"].includes(m[1]) ? m[1] : "";
+}
+
+export async function saveNiche(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const db = contentDb();
+    const id = strOrNull(fd, "id");
+    const clientId = str(fd, "client_id");
+    const name = str(fd, "name");
+    if (!name) throw new Error("Bitte einen Namen für die Nische eingeben");
+
+    const anchors: NicheAnchor[] = [];
+    for (const i of [0, 1]) {
+      const url = str(fd, `a${i}_url`);
+      if (!url) continue;
+      if (!/instagram\.com\/.*(reel|p)\//.test(url)) throw new Error(`Anker ${i + 1}: Bitte einen Instagram-Reel-Link einfügen`);
+      anchors.push({
+        url,
+        account: str(fd, `a${i}_account`).replace(/^@/, "") || accountFromUrl(url),
+        views: count(str(fd, `a${i}_views`)),
+        likes: count(str(fd, `a${i}_likes`)),
+        comments: count(str(fd, `a${i}_comments`)),
+        shares: count(str(fd, `a${i}_shares`)),
+        shows: str(fd, `a${i}_shows`),
+        why: str(fd, `a${i}_why`),
+      });
+    }
+    const frames: NicheFrame[] = [];
+    for (let i = 0; i < 8; i++) {
+      const title = str(fd, `f${i}_title`);
+      const text = str(fd, `f${i}_text`);
+      if (title || text) frames.push({ title: title || `Rahmen ${frames.length + 1}`, text });
+    }
+    const row = {
+      name,
+      who: strOrNull(fd, "who"),
+      offer: strOrNull(fd, "offer"),
+      baseline: strOrNull(fd, "baseline"),
+      note: strOrNull(fd, "note"),
+      legal: strOrNull(fd, "legal"),
+      anchors,
+      frames,
+    };
+
+    let slug: string;
+    if (id) {
+      const { data, error } = await db.from("content_niches").update(row).eq("id", id).select("slug").single();
+      if (error) throw new Error(error.message);
+      slug = data.slug;
+    } else {
+      slug = name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+        .normalize("NFKD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "");
+      const { data: last } = await db
+        .from("content_niches")
+        .select("position")
+        .eq("client_id", clientId)
+        .order("position", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const { error } = await db
+        .from("content_niches")
+        .insert({ ...row, client_id: clientId, slug, position: (last?.position ?? 0) + 1 });
+      if (error) throw new Error(error.code === "23505" ? "Eine Nische mit diesem Namen gibt es schon" : error.message);
+    }
+    refresh();
+    redirect(`/social/nischen?n=${slug}`);
+  });
+}
+
+export async function deleteNiche(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const { error } = await contentDb().from("content_niches").delete().eq("id", str(fd, "id"));
+    if (error) throw new Error(error.message);
+    refresh();
+    redirect("/social/nischen");
   });
 }

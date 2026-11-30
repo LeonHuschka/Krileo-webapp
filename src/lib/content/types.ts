@@ -91,6 +91,40 @@ export type ContentMember = {
   created_at: string;
 };
 
+/** A viral reel that shows the direction for a niche. */
+export type NicheAnchor = {
+  url: string;
+  account: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  /** What you see in the reel. */
+  shows: string;
+  /** Why it works. */
+  why: string;
+};
+
+/** A frame we build around the baseline so the niche does not repeat itself. */
+export type NicheFrame = { title: string; text: string };
+
+export type ContentNiche = {
+  id: string;
+  client_id: string;
+  slug: string;
+  name: string;
+  area: string | null;
+  who: string | null;
+  offer: string | null;
+  baseline: string | null;
+  anchors: NicheAnchor[];
+  frames: NicheFrame[];
+  note: string | null;
+  legal: string | null;
+  position: number;
+  created_at: string;
+};
+
 export type ContentFormat = {
   id: string;
   client_id: string;

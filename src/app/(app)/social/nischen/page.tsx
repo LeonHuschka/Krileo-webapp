@@ -1,20 +1,15 @@
 import Link from "next/link";
-import { Eye, ExternalLink, Heart, MessageCircle, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
+import { ReelEmbed, ReelStats } from "@/components/content/reel";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
 import type { ContentNiche, NicheAnchor } from "@/lib/content/types";
 import { deleteNiche, saveNiche } from "../actions";
-import { Glass, NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
+import { Glass, NoClient, PageHeader, PillTabs, inputCls } from "../shared";
 
 export const dynamic = "force-dynamic";
-
-/** instagram.com/<user>/reel/<code>/ → embeddable player URL. */
-function embedUrl(url: string): string | null {
-  const m = url.match(/instagram\.com\/(?:[^/]+\/)?(reel|p)\/([A-Za-z0-9_-]+)/);
-  return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/` : null;
-}
 
 export default async function NischenPage({
   searchParams,
@@ -145,7 +140,6 @@ export default async function NischenPage({
 }
 
 function AnchorCard({ anchor: a, index }: { anchor: NicheAnchor; index: number }) {
-  const src = embedUrl(a.url);
   return (
     <article className="glass-card flex flex-col overflow-hidden rounded-2xl">
       <div className="flex items-center justify-between gap-2 px-3 pt-3">
@@ -154,23 +148,9 @@ function AnchorCard({ anchor: a, index }: { anchor: NicheAnchor; index: number }
           @{a.account || "Instagram"} <ExternalLink className="h-3 w-3" />
         </a>
       </div>
-      {src && (
-        <div className="mx-3 mt-2 overflow-hidden rounded-xl bg-white">
-          <iframe
-            src={src}
-            title={`Reel von @${a.account}`}
-            className="block h-[560px] w-full"
-            loading="lazy"
-            scrolling="no"
-            allow="autoplay; encrypted-media"
-          />
-        </div>
-      )}
-      <div className="grid grid-cols-4 gap-1 px-3 pt-3 text-center">
-        <Stat icon={<Eye className="h-3.5 w-3.5" />} value={a.views} label="Aufrufe" />
-        <Stat icon={<Heart className="h-3.5 w-3.5" />} value={a.likes} label="Likes" />
-        <Stat icon={<MessageCircle className="h-3.5 w-3.5" />} value={a.comments} label="Kommentare" />
-        <Stat icon={<Send className="h-3.5 w-3.5" />} value={a.shares} label="Geteilt" />
+      <ReelEmbed url={a.url} title={`Reel von @${a.account}`} className="mx-3 mt-2" />
+      <div className="px-3 pt-3">
+        <ReelStats views={a.views} likes={a.likes} comments={a.comments} shares={a.shares} />
       </div>
       <div className="space-y-2 p-3 text-sm">
         {a.shows && (
@@ -190,14 +170,6 @@ function AnchorCard({ anchor: a, index }: { anchor: NicheAnchor; index: number }
   );
 }
 
-function Stat({ icon, value, label }: { icon: React.ReactNode; value: number | null; label: string }) {
-  return (
-    <div className="rounded-lg bg-white/[0.06] px-1 py-1.5" title={label}>
-      <div className="flex items-center justify-center gap-1 text-white/50">{icon}</div>
-      <div className="mt-0.5 text-sm font-semibold tabular-nums">{fmtNum(value)}</div>
-    </div>
-  );
-}
 
 const labelCls = "mb-1 block text-xs font-medium text-white/60";
 const areaCls = `${inputCls} min-h-[64px] resize-y`;

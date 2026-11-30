@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Compass,
   LayoutDashboard,
+  Lightbulb,
   Receipt,
   Scissors,
   Send,
@@ -67,6 +68,7 @@ export const WORKSPACES: Workspace[] = [
     items: [
       { href: "/social", label: "Dashboard", icon: LayoutDashboard, exact: true },
       { href: "/social/nischen", label: "Nischen", icon: Compass },
+      { href: "/social/inspo", label: "Inspo", icon: Lightbulb },
       { href: "/social/research", label: "Research", icon: Telescope },
       { href: "/social/planung", label: "Wochenplanung", icon: CalendarDays },
       { href: "/social/editing", label: "Editing", icon: Scissors },

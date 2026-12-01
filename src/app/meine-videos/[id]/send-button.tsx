@@ -17,7 +17,7 @@ export function SendToCutter({ token, itemId, missing }: { token: string; itemId
         onClick={() => {
           if (
             missing.length &&
-            !window.confirm(`Für Shot ${missing.join(", ")} fehlt noch eine Aufnahme. Trotzdem an die Cutterin senden?`)
+            !window.confirm(`Aufnahme ${missing.join(", ")} fehlt noch. Trotzdem an die Cutterin senden?`)
           )
             return;
           setError("");

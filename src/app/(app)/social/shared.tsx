@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { ContentStatus } from "@/lib/content/types";
+import type { ContentStatus, Shot } from "@/lib/content/types";
 import { STATUS_LABEL } from "@/lib/content/types";
 
 /** Violet of the Social Media workspace. */
@@ -127,3 +127,45 @@ export function scoreTone(score: number | null) {
   return "bg-zinc-600";
 }
 
+
+const SHOT_OWNERS: { value: Shot["who"]; label: string }[] = [
+  { value: "member", label: "Frau filmt" },
+  { value: "cutter", label: "Cutterin" },
+  { value: "archiv", label: "Archiv" },
+];
+
+/**
+ * Editable shot list, one compact row per shot (fields s{i}_who/_what/_say/_text/_sec,
+ * read by shotsFromForm). One empty row at the end for a new shot.
+ */
+export function ShotRows({ shots }: { shots: Shot[] }) {
+  const rows: (Shot | null)[] = [...shots, null];
+  return (
+    <div className="space-y-1.5">
+      <div className="hidden gap-2 px-1 text-[11px] text-white/40 md:grid md:grid-cols-[20px_110px_2fr_1.2fr_1.2fr_56px]">
+        <span />
+        <span>Wer</span>
+        <span>Was filmen (kurz)</span>
+        <span>Sagt sinngemäß</span>
+        <span>Text im Bild</span>
+        <span>Sek.</span>
+      </div>
+      {rows.map((s, i) => (
+        <div key={i} className="grid items-center gap-2 md:grid-cols-[20px_110px_2fr_1.2fr_1.2fr_56px]">
+          <span className="text-center text-xs font-bold text-violet-300">{i + 1}</span>
+          <select name={`s${i}_who`} defaultValue={s?.who ?? "member"} className={inputCls}>
+            {SHOT_OWNERS.map((w) => (
+              <option key={w.value} value={w.value}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+          <input name={`s${i}_what`} defaultValue={s?.what ?? ""} placeholder={s ? "" : "Neue Aufnahme"} className={inputCls} />
+          <input name={`s${i}_say`} defaultValue={s?.say ?? ""} className={inputCls} />
+          <input name={`s${i}_text`} defaultValue={s?.text ?? ""} className={inputCls} />
+          <input name={`s${i}_sec`} defaultValue={s?.seconds ?? ""} className={inputCls} />
+        </div>
+      ))}
+    </div>
+  );
+}

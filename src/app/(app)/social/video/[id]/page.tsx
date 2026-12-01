@@ -19,7 +19,7 @@ import {
   sendBackToVa,
   unscheduleItem,
 } from "../../actions";
-import { fmtNum, inputCls } from "../../shared";
+import { ShotRows, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
 
@@ -119,12 +119,33 @@ export default async function ContentItemPage({ params }: { params: { id: string
               </datalist>
             </Field>
           </div>
-          <Field label="Worum geht es (einfach formulieren)">
-            <textarea name="brief" rows={3} defaultValue={item.brief ?? ""} className={inputCls} />
+          <Field label="Darum geht’s (ein Satz, sieht die Mitarbeiterin)">
+            <input name="brief" defaultValue={item.brief ?? ""} className={inputCls} />
           </Field>
-          <Field label="Das filmst du – ein Schritt pro Zeile">
-            <textarea name="shots" rows={6} defaultValue={item.shots.join("\n")} className={inputCls} />
-          </Field>
+          {item.shot_plan && item.shot_plan.length > 0 ? (
+            <details className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+              <summary className="cursor-pointer text-sm font-medium">Drehauftrag ändern: Vorbild, Änderungen, Aufnahmen</summary>
+              <div className="mt-3 space-y-3">
+                <input type="hidden" name="has_plan" value="1" />
+                <Field label="Vorbild (Instagram- oder TikTok-Link)">
+                  <input name="inspo_url" defaultValue={item.inspo_url ?? ""} className={inputCls} />
+                </Field>
+                <Field label="So macht sie es anders als im Vorbild (eine Zeile pro Punkt, höchstens 3)">
+                  <textarea name="twists" rows={3} defaultValue={(item.twists ?? []).join("\n")} className={inputCls} />
+                </Field>
+                <ShotRows shots={item.shot_plan} />
+              </div>
+            </details>
+          ) : (
+            <>
+              <Field label="Vorbild (Instagram- oder TikTok-Link)">
+                <input name="inspo_url" defaultValue={item.inspo_url ?? ""} className={inputCls} />
+              </Field>
+              <Field label="Das filmst du – ein Schritt pro Zeile">
+                <textarea name="shots" rows={5} defaultValue={item.shots.join("\n")} className={inputCls} />
+              </Field>
+            </>
+          )}
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Drehen bis">
               <input type="date" name="shoot_due" defaultValue={item.shoot_due ?? ""} className={inputCls} />

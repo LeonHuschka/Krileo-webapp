@@ -6,20 +6,15 @@ import { ActionForm } from "@/components/content/action-form";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
-import type { ContentClient, ContentIdea, ContentMember, ContentNiche, Shot } from "@/lib/content/types";
+import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/lib/content/types";
 import { rewriteIdeaAction, saveIdea, setIdeaStatus } from "../../actions";
-import { Glass, fmtNum, inputCls } from "../../shared";
+import { Glass, ShotRows, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const labelCls = "mb-1 block text-xs font-medium text-white/60";
 const areaCls = `${inputCls} min-h-[60px] resize-y`;
-const WHO: { value: Shot["who"]; label: string }[] = [
-  { value: "member", label: "Frau filmt" },
-  { value: "cutter", label: "Cutterin" },
-  { value: "archiv", label: "Archiv" },
-];
 
 export default async function IdeaPage({ params }: { params: { id: string } }) {
   if (!/^[0-9a-f-]{36}$/.test(params.id)) notFound();
@@ -37,7 +32,6 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
   const members = (mRows ?? []) as ContentMember[];
   const n = niche as ContentNiche | null;
   const brand = brandOf(client);
-  const rows: (Shot | null)[] = [...idea.shots, null, null];
   const locked = !!idea.item_id;
 
   return (
@@ -119,40 +113,31 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                 <div className="grid gap-3 md:grid-cols-3">
                   <label>
                     <span className={labelCls}>Spannung (Mitte)</span>
-                    <textarea name="tension" defaultValue={idea.tension ?? ""} className={areaCls} />
+                    <input name="tension" defaultValue={idea.tension ?? ""} className={inputCls} />
                   </label>
                   <label>
-                    <span className={labelCls}>Belohnung (Ende)</span>
-                    <textarea name="reward" defaultValue={idea.reward ?? ""} className={areaCls} />
+                    <span className={labelCls}>Darum geht’s (Belohnung, ein Satz)</span>
+                    <input name="reward" defaultValue={idea.reward ?? ""} className={inputCls} />
                   </label>
                   <label>
                     <span className={labelCls}>Brücke zur Oase</span>
-                    <textarea name="bridge" defaultValue={idea.bridge ?? ""} className={areaCls} />
+                    <input name="bridge" defaultValue={idea.bridge ?? ""} className={inputCls} />
                   </label>
                 </div>
               </Glass>
 
-              <Glass className="space-y-2">
-                <h2 className="text-sm font-semibold">Shots</h2>
-                <p className="text-xs text-white/45">
-                  So sieht es die Frau unter „Meine Videos“, mit einem Upload pro Shot. Leere Zeilen werden ignoriert.
-                </p>
-                {rows.map((s, i) => (
-                  <div key={i} className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 md:grid-cols-[28px_130px_1fr_1fr_1fr_70px]">
-                    <span className="pt-2 text-center text-xs font-bold text-violet-300">{i + 1}</span>
-                    <select name={`s${i}_who`} defaultValue={s?.who ?? "member"} className={inputCls}>
-                      {WHO.map((w) => (
-                        <option key={w.value} value={w.value}>
-                          {w.label}
-                        </option>
-                      ))}
-                    </select>
-                    <textarea name={`s${i}_what`} defaultValue={s?.what ?? ""} placeholder="Was wird gefilmt" className={areaCls} />
-                    <textarea name={`s${i}_say`} defaultValue={s?.say ?? ""} placeholder="Was sie sagt" className={areaCls} />
-                    <textarea name={`s${i}_text`} defaultValue={s?.text ?? ""} placeholder="Text im Bild" className={areaCls} />
-                    <input name={`s${i}_sec`} defaultValue={s?.seconds ?? ""} placeholder="Sek." className={inputCls} />
-                  </div>
-                ))}
+              <Glass className="space-y-3">
+                <label className="block">
+                  <span className={labelCls}>So macht sie es anders als im Vorbild (eine Zeile pro Punkt, höchstens 3)</span>
+                  <textarea name="twists" rows={3} defaultValue={idea.twists.join("\n")} className={areaCls} />
+                </label>
+                <div>
+                  <h2 className="text-sm font-semibold">Aufnahmen</h2>
+                  <p className="mb-2 text-xs text-white/45">
+                    Kurz halten: höchstens 5 zum Filmen, je ein paar Wörter. „Sagt sinngemäß“ nur als Stichwort, nichts zum Auswendiglernen.
+                  </p>
+                  <ShotRows shots={idea.shots} />
+                </div>
               </Glass>
 
               <Glass className="grid gap-3 md:grid-cols-2">

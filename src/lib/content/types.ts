@@ -192,6 +192,8 @@ export type ContentItem = {
   inspo_url: string | null;
   edit_notes: EditNote[];
   shot_plan: Shot[] | null;
+  /** "So machst du's anders als im Vorbild": max. 3 short points. */
+  twists: string[];
   idea_id: string | null;
   created_at: string;
   updated_at: string;
@@ -238,6 +240,8 @@ export type ContentIdea = {
   tension: string | null;
   reward: string | null;
   bridge: string | null;
+  /** What she does differently than in the inspo video (max. 3 short points). */
+  twists: string[];
   shots: Shot[];
   props: string[];
   cutter_notes: string[];

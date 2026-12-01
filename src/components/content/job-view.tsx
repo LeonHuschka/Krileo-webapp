@@ -1,4 +1,5 @@
-import { ExternalLink } from "lucide-react";
+import { ReelEmbed, embedUrl } from "@/components/content/reel";
+import { brandOf } from "@/lib/content/brand";
 import { AssetGallery, DownloadAll, DropZone } from "@/components/content/asset-panel";
 import { EditNotes } from "@/components/content/edit-notes";
 import { isoToLocal } from "@/lib/content/time";
@@ -63,6 +64,8 @@ export function JobView({
   const inspoThumb = inspo?.thumb_data ?? inspo?.thumbnail_url ?? null;
   const canEditCuts = ["gedreht", "freigabe"].includes(item.status);
   const de = lang === "de";
+  const twists = item.twists ?? [];
+  const brand = brandOf(client);
 
   return (
     <div className="space-y-4">
@@ -77,50 +80,44 @@ export function JobView({
               {member && <Chip>🎥 {member.name}</Chip>}
               {item.publish_at && <Chip>{de ? "Posten" : "Goes live"} {fmt(item.publish_at)}</Chip>}
             </div>
-            {item.brief && <p className="whitespace-pre-line rounded-xl bg-white/5 p-3 text-sm text-white/80">{item.brief}</p>}
+            {item.brief && <p className="whitespace-pre-line text-sm text-white/80">{item.brief}</p>}
+            {twists.length > 0 && (
+              <div className="rounded-xl bg-white/5 p-3 text-sm">
+                <p className="mb-1 text-xs font-medium text-white/50">{de ? "Anders als im Vorbild" : "Different from the inspo"}</p>
+                <ul className="space-y-0.5">
+                  {twists.map((t) => (
+                    <li key={t}>✦ {t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {item.shot_plan && item.shot_plan.length > 0 ? (
-              <ol className="space-y-1.5 text-sm">
+              <ol className="divide-y divide-white/[0.06] rounded-xl bg-white/[0.03] text-sm">
                 {item.shot_plan.map((s, i) => {
                   const takes = raws.filter((u) => u.shot_index === i).length;
-                  const owner =
-                    s.who === "member"
-                      ? member?.name ?? (de ? "Team" : "Team")
-                      : s.who === "cutter"
-                        ? de
-                          ? "Cutterin"
-                          : "Editor"
-                        : de
-                          ? "Archiv"
-                          : "Archive";
+                  const other = s.who === "cutter" ? (de ? "Cutterin" : "Editor") : s.who === "archiv" ? (de ? "Archiv" : "Archive") : null;
                   return (
-                    <li key={i} className="flex gap-2 rounded-xl bg-white/[0.04] px-3 py-2">
-                      <span className="w-5 shrink-0 text-right font-semibold text-violet-300">{i + 1}</span>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Chip
-                            className={
-                              s.who === "member"
-                                ? "border-sky-500/30 bg-sky-500/15 text-sky-200"
-                                : "border-violet-500/30 bg-violet-500/15 text-violet-200"
-                            }
-                          >
-                            {owner}
-                          </Chip>
-                          {s.seconds ? <span className="text-xs text-white/45">{s.seconds}s</span> : null}
-                          {s.who === "member" &&
-                            (takes ? (
-                              <span className="text-xs text-emerald-300">
-                                ✓ {takes} {de ? "Take" : "take"}
-                                {takes > 1 ? "s" : ""}
-                              </span>
-                            ) : (
-                              <span className="text-xs text-rose-300">{de ? "fehlt noch" : "missing"}</span>
-                            ))}
-                        </div>
-                        <p className="text-white/85">{s.what}</p>
-                        {s.say && <p className="text-white/70">🗣 „{s.say}“</p>}
-                        {s.text && <p className="text-white/60">{de ? "Text im Bild" : "On-screen text"}: „{s.text}“</p>}
-                      </div>
+                    <li key={i} className="flex items-baseline gap-2 px-3 py-1.5">
+                      <span className="w-4 shrink-0 text-right text-xs font-semibold text-violet-300">{i + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        {other && (
+                          <span className="mr-1.5 rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[11px] text-violet-200">{other}</span>
+                        )}
+                        <span className="text-white/90">{s.what}</span>
+                        {s.say && <span className="text-white/50"> · 💬 {s.say}</span>}
+                        {s.text && (
+                          <span className="text-white/50">
+                            {" "}
+                            · {de ? "Text" : "Text"}: „{s.text}“
+                          </span>
+                        )}
+                      </span>
+                      {s.seconds ? <span className="shrink-0 text-[11px] text-white/40">{s.seconds}s</span> : null}
+                      {s.who === "member" && (takes > 0 || item.status !== "geplant") && (
+                        <span className={`shrink-0 text-[11px] ${takes ? "text-emerald-300" : "text-rose-300"}`}>
+                          {takes ? `✓ ${takes}` : de ? "fehlt" : "missing"}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -134,42 +131,45 @@ export function JobView({
                 </ol>
               )
             )}
+            {item.shot_plan && item.shot_plan.length > 0 && (
+              <p className="text-[11px] text-white/40">
+                {de ? "Immer dabei" : "Always"} ({brand.name}): {brand.checklist.join(", ")}
+              </p>
+            )}
             {item.note_va && (
               <p className="rounded-xl border-l-4 border-amber-500 bg-amber-500/10 p-3 text-sm">
                 <strong>{de ? "Änderungswunsch:" : "Changes requested:"}</strong> {item.note_va}
               </p>
-            )}
-            {inspoUrl && (
-              <a
-                href={inspoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/5 px-3 py-2 text-sm hover:bg-violet-500/10"
-              >
-                <ExternalLink className="h-4 w-4 text-violet-300" />
-                <span className="truncate">{inspoUrl}</span>
-              </a>
             )}
           </div>
           <div className="flex gap-4">
             <div className="w-full sm:w-72">
               <EditNotes token={token} itemId={item.id} initial={item.edit_notes ?? []} lang={lang} />
             </div>
-            {(inspoThumb || inspoUrl) && (
-              <a
-                href={inspoUrl ?? "#"}
-                target="_blank"
-                rel="noreferrer"
-                className="relative block aspect-[9/16] w-32 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white/5 sm:w-40"
-              >
-                {inspoThumb && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={inspoThumb} alt="" className="h-full w-full object-cover" />
-                )}
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2 pt-6 text-[11px]">
-                  Inspo reel ↗
-                </span>
-              </a>
+            {inspoUrl && embedUrl(inspoUrl) ? (
+              <div className="w-56 shrink-0 space-y-1 sm:w-64">
+                <ReelEmbed url={inspoUrl} title={de ? "Vorbild" : "Inspo"} height={470} />
+                <a href={inspoUrl} target="_blank" rel="noreferrer" className="block text-[11px] text-white/50 underline">
+                  {de ? "Vorbild öffnen ↗" : "Open inspo ↗"}
+                </a>
+              </div>
+            ) : (
+              (inspoThumb || inspoUrl) && (
+                <a
+                  href={inspoUrl ?? "#"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="relative block aspect-[9/16] w-32 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white/5 sm:w-40"
+                >
+                  {inspoThumb && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={inspoThumb} alt="" className="h-full w-full object-cover" />
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2 pt-6 text-[11px]">
+                    Inspo reel ↗
+                  </span>
+                </a>
+              )
             )}
           </div>
         </div>

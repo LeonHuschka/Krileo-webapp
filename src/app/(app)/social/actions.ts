@@ -10,7 +10,6 @@ import { autofill, itemFromFormat } from "@/lib/content/planning";
 import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
 import { addDays, localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
-import { brandOf } from "@/lib/content/brand";
 import { fillIdeas, rewriteIdea } from "@/lib/content/ideas";
 import { embedUrl } from "@/components/content/reel";
 import type {
@@ -278,6 +277,17 @@ export async function saveItem(fd: FormData): Promise<ActionResult> {
       area = m?.area ?? null;
     }
 
+    // Shoot jobs from an idea carry a shot plan, edited as rows instead of the plain list.
+    let plan = item.shot_plan;
+    if (str(fd, "has_plan")) {
+      plan = shotsFromForm(fd);
+      if (!plan.length) throw new Error("Mindestens eine Aufnahme wird gebraucht");
+      shots = plan.filter((s) => s.who === "member").map((s) => s.what);
+    }
+    const inspo = fd.has("inspo_url") ? strOrNull(fd, "inspo_url") : item.inspo_url;
+    if (inspo && inspo !== item.inspo_url && !embedUrl(inspo))
+      throw new Error("Vorbild: bitte einen Instagram-Reel- oder TikTok-Video-Link einfügen");
+
     const day = str(fd, "publish_day");
     const time = str(fd, "publish_time");
     const caption = strOrNull(fd, "caption");
@@ -291,6 +301,9 @@ export async function saveItem(fd: FormData): Promise<ActionResult> {
         title,
         brief,
         shots,
+        shot_plan: plan,
+        twists: fd.has("twists") ? lines(str(fd, "twists")).slice(0, 3) : item.twists,
+        inspo_url: inspo,
         shoot_due: strOrNull(fd, "shoot_due"),
         publish_at: day ? localToIso(day, time || client.reel_time, client.timezone) : null,
         caption,
@@ -839,23 +852,16 @@ async function approve(idea: ContentIdea, shootDue: string | null): Promise<stri
   if (!member) throw new Error("Mitarbeiterin nicht gefunden");
   const due = shootDue || (await nextFreeShootDay(client, member.id));
   const publishDay = addDays(due, Math.max(1, client.shoot_lead_days || 2));
-  const brand = brandOf(client);
   const shots = idea.shots;
-  const brief = [
-    idea.hook ? `Einstieg: „${idea.hook}“` : null,
-    idea.tension ? `Spannung: ${idea.tension}` : null,
-    idea.reward ? `Auflösung: ${idea.reward}` : null,
-    idea.bridge ? `Zum Schluss: ${idea.bridge}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  // Kept short on purpose: the member watches the inspo and copies it with the twists.
+  const brief = idea.reward || idea.hook || null;
+  // Only what is special about this video; the brand checklist is shown with every job anyway.
   const notes = [
     ...shots
       .map((s, i) => ({ s, i }))
       .filter((x) => x.s.who !== "member")
       .map((x) => `Shot ${x.i + 1} (${x.s.who === "cutter" ? "Cutterin" : "Archiv"}): ${x.s.what}${x.s.text ? ` · Text: „${x.s.text}“` : ""}`),
     ...idea.cutter_notes,
-    ...brand.checklist,
   ].map((text) => ({ text, done: false }));
   const caption = [idea.caption, idea.legal].filter(Boolean).join("\n\n") || null;
   const { data: item, error } = await db
@@ -867,10 +873,9 @@ async function approve(idea: ContentIdea, shootDue: string | null): Promise<stri
       area: member.area,
       title: idea.title,
       brief,
-      shots: shots
-        .filter((s) => s.who === "member")
-        .map((s) => (s.say ? `${s.what} · sagt: „${s.say}“` : s.what)),
+      shots: shots.filter((s) => s.who === "member").map((s) => s.what),
       shot_plan: shots,
+      twists: idea.twists ?? [],
       shoot_due: due,
       publish_at: localToIso(publishDay, client.reel_time, client.timezone),
       status: "geplant",
@@ -911,6 +916,7 @@ export async function saveIdea(fd: FormData): Promise<ActionResult> {
       tension: strOrNull(fd, "tension"),
       reward: strOrNull(fd, "reward"),
       bridge: strOrNull(fd, "bridge"),
+      twists: lines(str(fd, "twists")).slice(0, 3),
       shots,
       props: lines(str(fd, "props")),
       cutter_notes: lines(str(fd, "cutter_notes")),

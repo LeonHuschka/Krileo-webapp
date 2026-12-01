@@ -15,9 +15,9 @@ import type { ContentClient, ContentIdea, ContentMember, ContentNiche, Shot } fr
  * Curates video ideas per niche, fully automatic:
  *  1. Claude searches the web: current occasions and headlines, and real
  *     viral TikTok / Instagram videos that fit the niche (the inspo).
- *  2. Claude writes finished ideas from that: hook, tension, reward,
- *     bridge to the house, and a shot list saying who films what and
- *     what she says, plus notes for the editor.
+ *  2. Claude writes finished ideas from that, kept deliberately short:
+ *     the team member watches the inspo and copies it with 2–3 changes
+ *     ("twists"), in at most 5 one-line shots; no script to learn.
  * The agency reviews, edits and approves them on /social/ideen.
  */
 const MODEL = "claude-opus-5-5";
@@ -67,9 +67,9 @@ function occasionsAhead(today: string, days = 35): string[] {
 
 const ShotSchema = z.object({
   who: z.enum(["member", "cutter", "archiv"]).describe("member = die Frau filmt es selbst; cutter = macht die Cutterin (Text, Grafik, Endkarte); archiv = vorhandenes Material"),
-  what: z.string().describe("Was genau gefilmt wird, konkret und einfach, z. B. „Nahaufnahme: Jod tropft in ein Glas Wasser“"),
-  say: z.string().nullable().describe("Wörtlich, was die Frau in diesem Shot sagt, kurz und natürlich gesprochen; null wenn nichts gesagt wird"),
-  text: z.string().nullable().describe("Text im Bild für die Cutterin; null wenn keiner"),
+  what: z.string().describe("Was gefilmt wird, höchstens 8 Wörter, Befehlsform, z. B. „Jod ins Wasserglas tropfen (von oben)“"),
+  say: z.string().nullable().describe("Nur ein Stichwort, was sie sinngemäß sagt, höchstens 8 Wörter. Sie sagt es in eigenen Worten, nichts zum Auswendiglernen. null, wenn nichts gesagt wird (das ist der Normalfall)"),
+  text: z.string().nullable().describe("Text im Bild für die Cutterin, höchstens 6 Wörter; null wenn keiner"),
   seconds: z.number().int().nullable().describe("Ungefähre Länge in Sekunden"),
 });
 
@@ -77,21 +77,22 @@ const IdeaSchema = z.object({
   title: z.string().describe("Kurzer, griffiger Arbeitstitel"),
   member: z.string().describe("Vorname der Frau, die dreht (eine aus der Liste)"),
   format: z.string().describe("Content-Form, eine aus der Liste"),
-  why_now: z.string().describe("1 Satz: warum dieses Thema gerade jetzt passt (Anlass, Saison, Schlagzeile, Trend)"),
-  hooks: z.array(z.string()).describe("Genau 3 Hook-Varianten für die ersten 2 Sekunden"),
-  tension: z.string().describe("Wie die Spannung über die Mitte gehalten wird (offene Frage, Vergleich, Auflösung erst am Ende)"),
-  reward: z.string().describe("Was die Zuschauerin am Ende lernt oder bekommt (konkret anwendbares Wissen)"),
-  bridge: z.string().describe("Ein Satz zur Balance Oase, ohne Heilversprechen"),
-  shots: z.array(ShotSchema).describe("5 bis 10 Shots in Reihenfolge, Gesamtlänge 25–45 Sekunden. Der erste Shot trägt den Hook."),
-  props: z.array(z.string()).describe("Was die Frau zum Dreh braucht (Requisiten)"),
-  cutter_notes: z.array(z.string()).describe("Konkrete Hinweise für den Schnitt (Zähler, Untertitel, Tempo, Musik-Stimmung)"),
-  caption: z.string().describe("Instagram-Caption auf Deutsch, du-Form, 2–4 kurze Sätze plus 3–5 Hashtags"),
-  legal: z.string().nullable().describe("Pflichthinweis für die Caption, falls die Nische einen verlangt; sonst null"),
-  inspo_url: z.string().nullable().describe("URL eines echten, öffentlichen TikTok- oder Instagram-Videos aus der Recherche, das als Format-Vorbild dient; null wenn keins passt"),
+  why_now: z.string().describe("1 kurzer Satz: warum dieses Thema gerade jetzt passt (Anlass, Saison, Schlagzeile, Trend)"),
+  inspo_url: z.string().nullable().describe("URL eines echten, öffentlichen TikTok- oder Instagram-Videos aus der Recherche, das man fast 1:1 nachdrehen kann; null wenn keins passt"),
   inspo_platform: z.enum(["tiktok", "instagram"]).nullable(),
   inspo_account: z.string().nullable(),
   inspo_views: z.number().int().nullable().describe("Aufrufe des Vorbilds, nur wenn in der Recherche sichtbar"),
-  inspo_why: z.string().nullable().describe("1 Satz: was wir uns von dem Vorbild abschauen"),
+  inspo_why: z.string().nullable().describe("1 kurzer Satz: was wir uns von dem Vorbild abschauen"),
+  twists: z.array(z.string()).describe("2 bis 3 Punkte, je höchstens 10 Wörter: was die Frau anders macht als im Vorbild-Video. Ohne Vorbild: die 2–3 wichtigsten Regieanweisungen."),
+  hooks: z.array(z.string()).describe("Genau 3 Hook-Varianten für die ersten 2 Sekunden, je höchstens 10 Wörter"),
+  tension: z.string().describe("1 kurzer Satz: wie die Spannung über die Mitte gehalten wird"),
+  reward: z.string().describe("1 kurzer Satz (höchstens 15 Wörter): was die Zuschauerin am Ende mitnimmt. Steht bei der Frau als „Darum geht’s“."),
+  bridge: z.string().describe("1 kurzer Satz zur Balance Oase, ohne Heilversprechen"),
+  shots: z.array(ShotSchema).describe("3 bis 5 Shots, die die Frau filmt (who=member), plus bei Bedarf Shots der Cutterin. Gesamtlänge 20–40 Sekunden. Der erste Shot trägt den Hook."),
+  props: z.array(z.string()).describe("Was sie zum Dreh braucht, höchstens 4 kurze Punkte"),
+  cutter_notes: z.array(z.string()).describe("Höchstens 3 kurze Hinweise für den Schnitt (Zähler, Tempo, Länge)"),
+  caption: z.string().describe("Instagram-Caption auf Deutsch, du-Form, 2–4 kurze Sätze plus 3–5 Hashtags"),
+  legal: z.string().nullable().describe("Pflichthinweis für die Caption, falls die Nische einen verlangt; sonst null"),
 });
 
 const BatchSchema = z.object({ ideas: z.array(IdeaSchema) });
@@ -118,9 +119,16 @@ const CRAFT = `So baust du jedes Reel:
 - Spannung über die Mitte: eine offene Frage, die erst am Ende aufgelöst wird (Vergleich, „Tipp mal“, Zähler, das Überraschende zuletzt).
 - Belohnung: ein Satz Wissen oder ein Ergebnis, das man sofort mitnimmt. Nicht verkaufen.
 - Brücke: ein kurzer Satz zur Balance Oase, nur jedes zweite oder dritte Reel deutlich.
-- 25–45 Sekunden, ein Gedanke pro Reel. Die Frauen filmen selbst mit dem Handy und sind keine Profis: jeder Shot muss mit einem Satz erklärbar sein.
+- 20–40 Sekunden, ein Gedanke pro Reel.
 - Sprech-Shots spielen vor der grünen Wand im Laden. Text im Bild, Untertitel und Endkarte macht die Cutterin.
-- Ansprache in Reels: du.`;
+- Ansprache in Reels: du.
+
+So einfach wie möglich, das ist das Wichtigste:
+- Die Frauen haben keine Zeit, Texte zu lernen, und sind keine Profis. Sie schauen sich das Vorbild-Video an und drehen es nach, mit 2–3 kleinen Änderungen (twists).
+- Wähle deshalb Vorbilder, die man mit dem Handy im Laden fast 1:1 nachdrehen kann.
+- Höchstens 5 Aufnahmen für die Frau, jede in höchstens 8 Wörtern erklärt.
+- Gesprochenes nur als Stichwort, das sie in eigenen Worten sagt. Lieber zeigen als reden: Die Botschaft kommt über Bild und Text im Bild.
+- Keine Fachsprache, keine langen Sätze, nichts doppelt.`;
 
 const LEGAL = `Rechtlich (Heilmittelwerbegesetz, Wettbewerbsrecht):
 - Keine Heil- oder Wirkversprechen, keine Diagnose-Sprache, kein „entgiftet“, „heilt“, „hilft gegen“.
@@ -135,7 +143,7 @@ Heute ist ${todayIn(c.timezone)}. Anstehende Anlässe: ${occasions.join("; ")}.
 
 Suche im Web und liefere kurze Notizen:
 1. Aktuelle Themen, Schlagzeilen oder Trends (Deutschland, letzte Wochen), die zu dieser Nische passen und bei Frauen 25–65 Interesse wecken.
-2. 3–5 konkrete, erfolgreiche Kurzvideos auf TikTok oder Instagram zu dieser Nische, die sich als Format-Vorbild eignen (Hook, Aufbau). Für jedes: die exakte URL (Form tiktok.com/@name/video/ZAHL oder instagram.com/reel/CODE), Account, Aufrufe falls sichtbar, und was daran funktioniert.
+2. 3–5 konkrete, erfolgreiche Kurzvideos auf TikTok oder Instagram zu dieser Nische, die sich als Format-Vorbild eignen und die eine Frau mit dem Handy im Laden einfach nachdrehen kann (wenig Schnitt, wenig Text, klare Handlung). Für jedes: die exakte URL (Form tiktok.com/@name/video/ZAHL oder instagram.com/reel/CODE), Account, Aufrufe falls sichtbar, und was daran funktioniert.
 Gib nur URLs an, die du in den Suchergebnissen wirklich gesehen hast. Keine erfundenen Links.`;
   let messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   let text = "";
@@ -199,6 +207,7 @@ ${JSON.stringify({
   tension: base.tension,
   reward: base.reward,
   bridge: base.bridge,
+  twists: base.twists,
   shots: base.shots,
   props: base.props,
   cutter_notes: base.cutter_notes,
@@ -277,6 +286,7 @@ function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[]
     tension: idea.tension?.trim() || null,
     reward: idea.reward?.trim() || null,
     bridge: idea.bridge?.trim() || null,
+    twists: idea.twists.map((t) => t.trim()).filter(Boolean).slice(0, 3),
     shots: cleanShots(idea.shots),
     props: idea.props.map((p) => p.trim()).filter(Boolean),
     cutter_notes: idea.cutter_notes.map((p) => p.trim()).filter(Boolean),

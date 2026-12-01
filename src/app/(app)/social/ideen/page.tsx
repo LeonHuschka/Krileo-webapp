@@ -154,11 +154,18 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                   <h3 className="text-lg font-semibold leading-snug">{idea.title}</h3>
                   {idea.hook && <p className="mt-1 text-sm text-white/85">„{idea.hook}“</p>}
                 </div>
+                {idea.twists.length > 0 && (
+                  <ul className="space-y-0.5 text-sm text-white/80">
+                    {idea.twists.map((t) => (
+                      <li key={t}>✦ {t}</li>
+                    ))}
+                  </ul>
+                )}
                 {idea.why_now && (
                   <p className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-xs text-violet-100">Warum jetzt: {idea.why_now}</p>
                 )}
                 <p className="text-xs text-white/55">
-                  {idea.format ?? "Reel"} · {idea.shots.length} Shots, davon {filmed} zum Filmen{secs ? ` · ca. ${secs} Sek.` : ""}
+                  {idea.format ?? "Reel"} · {filmed} Aufnahmen{secs ? ` · ca. ${secs} Sek.` : ""}
                 </p>
 
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">

@@ -165,7 +165,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                   <p className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-xs text-violet-100">Warum jetzt: {idea.why_now}</p>
                 )}
                 <p className="text-xs text-white/55">
-                  {idea.format ?? "Reel"} · {filmed} Aufnahmen{secs ? ` · ca. ${secs} Sek.` : ""}
+                  {idea.format ?? "Reel"} · {filmed} Schritte{secs ? ` · ca. ${secs} Sek.` : ""}
                 </p>
 
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">

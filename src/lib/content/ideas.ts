@@ -67,8 +67,8 @@ function occasionsAhead(today: string, days = 35): string[] {
 
 const ShotSchema = z.object({
   who: z.enum(["member", "cutter", "archiv"]).describe("member = die Frau filmt es selbst; cutter = macht die Cutterin (Text, Grafik, Endkarte); archiv = vorhandenes Material"),
-  what: z.string().describe("Was gefilmt wird, höchstens 8 Wörter, Befehlsform, z. B. „Jod ins Wasserglas tropfen (von oben)“"),
-  say: z.string().nullable().describe("Nur ein Stichwort, was sie sinngemäß sagt, höchstens 8 Wörter. Sie sagt es in eigenen Worten, nichts zum Auswendiglernen. null, wenn nichts gesagt wird (das ist der Normalfall)"),
+  what: z.string().describe("Genau, was sie tut und was im Bild zu sehen ist: was sie in die Hand nimmt, was passiert, wie nah. 1 kurzer Satz, höchstens 15 Wörter, einfache Sprache. Beispiel: „Tetrapak, Orange und Paprika nebeneinander in die Kamera halten“"),
+  say: z.string().nullable().describe("Ein kurzer Satz, den sie dabei sagt (höchstens 8 Wörter, darf sie in eigenen Worten sagen), z. B. „Rate mal: Wo ist am meisten Vitamin C drin?“. null, wenn sie nichts sagt"),
   text: z.string().nullable().describe("Text im Bild für die Cutterin, höchstens 6 Wörter; null wenn keiner"),
   seconds: z.number().int().nullable().describe("Ungefähre Länge in Sekunden"),
 });
@@ -88,9 +88,9 @@ const IdeaSchema = z.object({
   tension: z.string().describe("1 kurzer Satz: wie die Spannung über die Mitte gehalten wird"),
   reward: z.string().describe("1 kurzer Satz (höchstens 15 Wörter): was die Zuschauerin am Ende mitnimmt. Steht bei der Frau als „Darum geht’s“."),
   bridge: z.string().describe("1 kurzer Satz zur Balance Oase, ohne Heilversprechen"),
-  shots: z.array(ShotSchema).describe("3 bis 5 Shots, die die Frau filmt (who=member), plus bei Bedarf Shots der Cutterin. Gesamtlänge 20–40 Sekunden. Der erste Shot trägt den Hook."),
+  shots: z.array(ShotSchema).describe("3 bis 5 Schritte, die die Frau der Reihe nach filmt (who=member), plus bei Bedarf Shots der Cutterin. Gesamtlänge 20–40 Sekunden. Schritt 1 ist der Hook: eine sichtbare Handlung, die in den ersten 2 Sekunden neugierig macht (etwas in die Kamera halten, eine Farbe, die umschlägt, eine überraschende Frage). Der letzte Schritt ist der Abschluss."),
   props: z.array(z.string()).describe("Was sie zum Dreh braucht, höchstens 4 kurze Punkte"),
-  cutter_notes: z.array(z.string()).describe("Höchstens 3 kurze Hinweise für den Schnitt (Zähler, Tempo, Länge)"),
+  cutter_notes: z.array(z.string()).describe("Höchstens 3 kurze Hinweise für den Schnitt. Der erste sagt, was als Hook ganz vorne steht (z. B. ein Teaser des Höhepunkts). Dazu Zähler, Tempo oder Länge."),
   caption: z.string().describe("Instagram-Caption auf Deutsch, du-Form, 2–4 kurze Sätze plus 3–5 Hashtags"),
   legal: z.string().nullable().describe("Pflichthinweis für die Caption, falls die Nische einen verlangt; sonst null"),
 });
@@ -126,8 +126,9 @@ const CRAFT = `So baust du jedes Reel:
 So einfach wie möglich, das ist das Wichtigste:
 - Die Frauen haben keine Zeit, Texte zu lernen, und sind keine Profis. Sie schauen sich das Vorbild-Video an und drehen es nach, mit 2–3 kleinen Änderungen (twists).
 - Wähle deshalb Vorbilder, die man mit dem Handy im Laden fast 1:1 nachdrehen kann.
-- Höchstens 5 Aufnahmen für die Frau, jede in höchstens 8 Wörtern erklärt.
-- Gesprochenes nur als Stichwort, das sie in eigenen Worten sagt. Lieber zeigen als reden: Die Botschaft kommt über Bild und Text im Bild.
+- Höchstens 5 Schritte für die Frau. Jeder Schritt sagt konkret, was sie tut, was sie in der Hand hat und was im Bild passiert, sodass Idee und Umsetzung eins zu eins zusammenpassen und die Cutterin daraus schneiden kann.
+- Schritt 1 ist immer der Hook, als konkrete Handlung beschrieben (nicht „Hook zeigen“, sondern z. B. „Tetrapak, Orange und Paprika in die Kamera halten“ mit „Rate mal …“).
+- Gesprochen wird wenig: höchstens ein kurzer Satz pro Schritt, den sie in eigenen Worten sagen darf. Lieber zeigen als reden: Die Botschaft kommt über Bild und Text im Bild.
 - Keine Fachsprache, keine langen Sätze, nichts doppelt.`;
 
 const LEGAL = `Rechtlich (Heilmittelwerbegesetz, Wettbewerbsrecht):

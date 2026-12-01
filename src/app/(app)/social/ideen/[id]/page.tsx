@@ -128,13 +128,13 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
 
               <Glass className="space-y-3">
                 <label className="block">
-                  <span className={labelCls}>So macht sie es anders als im Vorbild (eine Zeile pro Punkt, höchstens 3)</span>
+                  <span className={labelCls}>Anders als im Vorbild (Überblick für dich, eine Zeile pro Punkt)</span>
                   <textarea name="twists" rows={3} defaultValue={idea.twists.join("\n")} className={areaCls} />
                 </label>
                 <div>
-                  <h2 className="text-sm font-semibold">Aufnahmen</h2>
+                  <h2 className="text-sm font-semibold">So dreht sie es</h2>
                   <p className="mb-2 text-xs text-white/45">
-                    Kurz halten: höchstens 5 zum Filmen, je ein paar Wörter. „Sagt sinngemäß“ nur als Stichwort, nichts zum Auswendiglernen.
+                    Schritt 1 ist der Hook. Jeder Schritt sagt konkret, was sie in der Hand hat und was im Bild passiert, höchstens 5 Schritte.
                   </p>
                   <ShotRows shots={idea.shots} />
                 </div>

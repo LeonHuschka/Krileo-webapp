@@ -37,9 +37,9 @@ export default async function MyVideosPage() {
   const rest = items.filter((i) => i.status !== "geplant");
 
   const { data: ups } = todo.length
-    ? await db.from("content_uploads").select("item_id, shot_index").eq("kind", "raw").in("item_id", todo.map((i) => i.id))
+    ? await db.from("content_uploads").select("item_id").eq("kind", "raw").in("item_id", todo.map((i) => i.id))
     : { data: [] };
-  const uploads = (ups ?? []) as Pick<ContentUpload, "item_id" | "shot_index">[];
+  const uploads = (ups ?? []) as Pick<ContentUpload, "item_id">[];
 
   return (
     <>
@@ -56,8 +56,7 @@ export default async function MyVideosPage() {
       <main className="mx-auto max-w-xl space-y-4 px-4 py-6 text-lg">
         {todo.map((item) => {
           const late = item.shoot_due ? daysUntil(item.shoot_due, tz) < 0 : false;
-          const mine = (item.shot_plan ?? []).map((s, i) => ({ s, i })).filter((x) => x.s.who === "member");
-          const done = mine.filter((x) => uploads.some((u) => u.item_id === item.id && u.shot_index === x.i)).length;
+          const count = uploads.filter((u) => u.item_id === item.id).length;
           return (
             <Link
               key={item.id}
@@ -72,19 +71,9 @@ export default async function MyVideosPage() {
                   <h2 className="text-2xl leading-tight" style={{ fontFamily: "var(--font-head)" }}>
                     {item.title}
                   </h2>
-                  {mine.length > 0 && (
-                    <div className="mt-3">
-                      <div className="h-2 overflow-hidden rounded-full bg-[#2F4A3F]/10">
-                        <div
-                          className="h-full rounded-full bg-[#C99A45]"
-                          style={{ width: `${Math.round((done / mine.length) * 100)}%` }}
-                        />
-                      </div>
-                      <p className="mt-1 text-sm opacity-70">
-                        {done} von {mine.length} Aufnahmen da
-                      </p>
-                    </div>
-                  )}
+                  <p className="mt-2 text-sm opacity-70">
+                    {count ? `✓ ${count} ${count === 1 ? "Video" : "Videos"} hochgeladen` : "Noch nichts hochgeladen"}
+                  </p>
                 </div>
                 <ChevronRight className="h-7 w-7 shrink-0 opacity-50" />
               </div>

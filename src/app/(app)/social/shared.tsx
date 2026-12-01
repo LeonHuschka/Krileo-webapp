@@ -145,8 +145,8 @@ export function ShotRows({ shots }: { shots: Shot[] }) {
       <div className="hidden gap-2 px-1 text-[11px] text-white/40 md:grid md:grid-cols-[20px_110px_2fr_1.2fr_1.2fr_56px]">
         <span />
         <span>Wer</span>
-        <span>Was filmen (kurz)</span>
-        <span>Sagt sinngemäß</span>
+        <span>Was sie macht (konkret)</span>
+        <span>Sagt (kurzer Satz)</span>
         <span>Text im Bild</span>
         <span>Sek.</span>
       </div>
@@ -160,7 +160,7 @@ export function ShotRows({ shots }: { shots: Shot[] }) {
               </option>
             ))}
           </select>
-          <input name={`s${i}_what`} defaultValue={s?.what ?? ""} placeholder={s ? "" : "Neue Aufnahme"} className={inputCls} />
+          <input name={`s${i}_what`} defaultValue={s?.what ?? ""} placeholder={s ? "" : i === 0 ? "Hook: was passiert in den ersten 2 Sekunden?" : "Neuer Schritt"} className={inputCls} />
           <input name={`s${i}_say`} defaultValue={s?.say ?? ""} className={inputCls} />
           <input name={`s${i}_text`} defaultValue={s?.text ?? ""} className={inputCls} />
           <input name={`s${i}_sec`} defaultValue={s?.seconds ?? ""} className={inputCls} />

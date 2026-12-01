@@ -17,6 +17,7 @@ import type {
   ContentFormat,
   ContentIdea,
   ContentInspo,
+  ContentItem,
   ContentKind,
   ContentMember,
   NicheAnchor,
@@ -248,6 +249,10 @@ export async function createItem(fd: FormData): Promise<ActionResult> {
   });
 }
 
+/**
+ * Saves the fields a form actually sends (the video page has separate
+ * forms for the shoot job and for caption & posting).
+ */
 export async function saveItem(fd: FormData): Promise<ActionResult> {
   return run(async () => {
     await requireAdmin();
@@ -255,62 +260,75 @@ export async function saveItem(fd: FormData): Promise<ActionResult> {
     if (!item) throw new Error("Video nicht gefunden");
     const client = await clientById(item.client_id);
     const db = contentDb();
+    const has = (k: string) => fd.has(k);
+    const patch: Partial<ContentItem> = {};
 
-    const memberId = strOrNull(fd, "member_id");
-    const formatId = strOrNull(fd, "format_id");
-    let shots = lines(str(fd, "shots"));
-    let brief = strOrNull(fd, "brief");
-    let title = str(fd, "title") || item.title;
-    let area = strOrNull(fd, "area");
+    if (has("title")) patch.title = str(fd, "title") || item.title;
+    if (has("brief")) patch.brief = strOrNull(fd, "brief");
+    if (has("kind")) patch.kind = str(fd, "kind") === "story" ? "story" : "reel";
+    if (has("area")) patch.area = strOrNull(fd, "area");
+    if (has("shoot_due")) patch.shoot_due = strOrNull(fd, "shoot_due");
+    if (has("shots")) patch.shots = lines(str(fd, "shots"));
 
-    // Picking a format fills empty fields from it.
-    if (formatId && formatId !== item.format_id) {
-      const { data: f } = await db.from("content_formats").select("*").eq("id", formatId).maybeSingle<ContentFormat>();
-      if (f) {
-        if (!shots.length || item.format_id) shots = f.shots;
-        if (!brief || item.format_id) brief = f.description;
-        if (!title || title === item.title) title = f.name;
+    if (has("member_id")) {
+      const memberId = strOrNull(fd, "member_id");
+      patch.member_id = memberId;
+      if (memberId && memberId !== item.member_id && !patch.area) {
+        const { data: m } = await db.from("content_members").select("*").eq("id", memberId).maybeSingle<ContentMember>();
+        patch.area = m?.area ?? item.area;
       }
     }
-    if (memberId && memberId !== item.member_id && !area) {
-      const { data: m } = await db.from("content_members").select("*").eq("id", memberId).maybeSingle<ContentMember>();
-      area = m?.area ?? null;
+
+    // Picking a format fills empty fields from it.
+    if (has("format_id")) {
+      const formatId = strOrNull(fd, "format_id");
+      patch.format_id = formatId;
+      if (formatId && formatId !== item.format_id) {
+        const { data: f } = await db.from("content_formats").select("*").eq("id", formatId).maybeSingle<ContentFormat>();
+        if (f) {
+          if (!(patch.shots ?? item.shots).length || item.format_id) patch.shots = f.shots;
+          if (!(patch.brief ?? item.brief) || item.format_id) patch.brief = f.description;
+          if ((patch.title ?? item.title) === item.title) patch.title = f.name;
+        }
+      }
     }
 
-    // Shoot jobs from an idea carry a shot plan, edited as rows instead of the plain list.
-    let plan = item.shot_plan;
-    if (str(fd, "has_plan")) {
-      plan = shotsFromForm(fd);
-      if (!plan.length) throw new Error("Mindestens eine Aufnahme wird gebraucht");
-      shots = plan.filter((s) => s.who === "member").map((s) => s.what);
+    // Shoot jobs from an idea carry a shot plan, edited as rows.
+    if (has("has_plan")) {
+      const plan = shotsFromForm(fd);
+      if (!plan.length) throw new Error("Mindestens ein Schritt wird gebraucht");
+      patch.shot_plan = plan;
+      patch.shots = plan.filter((s) => s.who === "member").map((s) => s.what);
     }
-    const inspo = fd.has("inspo_url") ? strOrNull(fd, "inspo_url") : item.inspo_url;
-    if (inspo && inspo !== item.inspo_url && !embedUrl(inspo))
-      throw new Error("Vorbild: bitte einen Instagram-Reel- oder TikTok-Video-Link einfügen");
+    if (has("twists")) patch.twists = lines(str(fd, "twists")).slice(0, 3);
+    if (has("inspo_url")) {
+      const inspo = strOrNull(fd, "inspo_url");
+      if (inspo && inspo !== item.inspo_url && !embedUrl(inspo))
+        throw new Error("Vorbild: bitte einen Instagram-Reel- oder TikTok-Video-Link einfügen");
+      patch.inspo_url = inspo;
+    }
 
-    const day = str(fd, "publish_day");
-    const time = str(fd, "publish_time");
-    const caption = strOrNull(fd, "caption");
-    await db
-      .from("content_items")
-      .update({
-        member_id: memberId,
-        format_id: formatId,
-        kind: str(fd, "kind") === "story" ? "story" : "reel",
-        area,
-        title,
-        brief,
-        shots,
-        shot_plan: plan,
-        twists: fd.has("twists") ? lines(str(fd, "twists")).slice(0, 3) : item.twists,
-        inspo_url: inspo,
-        shoot_due: strOrNull(fd, "shoot_due"),
-        publish_at: day ? localToIso(day, time || client.reel_time, client.timezone) : null,
-        caption,
-        // A changed caption must be checked again.
-        legal_checked: caption === item.caption ? item.legal_checked : false,
-      })
-      .eq("id", item.id);
+    if (has("publish_day")) {
+      const day = str(fd, "publish_day");
+      const time = str(fd, "publish_time");
+      const kind = patch.kind ?? item.kind;
+      patch.publish_at = day
+        ? localToIso(day, time || (kind === "story" ? client.story_time : client.reel_time), client.timezone)
+        : null;
+    }
+    if (has("caption")) {
+      // Browsers send textarea line breaks as \r\n; store and compare them as \n.
+      const nl = (t: string | null) => t?.replace(/\r\n/g, "\n") ?? null;
+      const caption = nl(strOrNull(fd, "caption"));
+      patch.caption = caption;
+      // A changed caption must be checked again.
+      patch.legal_checked = caption === nl(item.caption) ? item.legal_checked : false;
+    }
+
+    if (Object.keys(patch).length) {
+      const { error } = await db.from("content_items").update(patch).eq("id", item.id);
+      if (error) throw new Error(error.message);
+    }
     refresh();
   });
 }
@@ -857,11 +875,10 @@ async function approve(idea: ContentIdea, shootDue: string | null): Promise<stri
   const brief = idea.reward || idea.hook || null;
   // Only what is special about this video; the brand checklist is shown with every job anyway.
   const notes = [
-    ...shots
-      .map((s, i) => ({ s, i }))
-      .filter((x) => x.s.who !== "member")
-      .map((x) => `Shot ${x.i + 1} (${x.s.who === "cutter" ? "Cutterin" : "Archiv"}): ${x.s.what}${x.s.text ? ` · Text: „${x.s.text}“` : ""}`),
     ...idea.cutter_notes,
+    ...shots
+      .filter((s) => s.who !== "member")
+      .map((s) => `${s.who === "cutter" ? "Cutterin" : "Archiv"}: ${s.what}${s.text ? ` · Text: „${s.text}“` : ""}`),
   ].map((text) => ({ text, done: false }));
   const caption = [idea.caption, idea.legal].filter(Boolean).join("\n\n") || null;
   const { data: item, error } = await db

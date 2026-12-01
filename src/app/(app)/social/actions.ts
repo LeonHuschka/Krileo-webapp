@@ -8,16 +8,22 @@ import { disconnectDrive, ensureRootFolder, shareFolder } from "@/lib/content/dr
 import { connectWithToken } from "@/lib/content/instagram";
 import { autofill, itemFromFormat } from "@/lib/content/planning";
 import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
-import { localToIso, todayIn } from "@/lib/content/time";
+import { addDays, localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
+import { brandOf } from "@/lib/content/brand";
+import { fillIdeas, rewriteIdea } from "@/lib/content/ideas";
+import { embedUrl } from "@/components/content/reel";
 import type {
   ContentClient,
   ContentFormat,
+  ContentIdea,
   ContentInspo,
   ContentKind,
   ContentMember,
   NicheAnchor,
   NicheFrame,
+  Shot,
+  ShotOwner,
 } from "@/lib/content/types";
 
 export type ActionResult = { error?: string };
@@ -760,7 +766,7 @@ export async function saveNiche(fd: FormData): Promise<ActionResult> {
       if (error) throw new Error(error.code === "23505" ? "Eine Nische mit diesem Namen gibt es schon" : error.message);
     }
     refresh();
-    redirect(`/social/nischen?n=${slug}`);
+    redirect(`/social/leitfaden/nischen?n=${slug}`);
   });
 }
 
@@ -770,6 +776,188 @@ export async function deleteNiche(fd: FormData): Promise<ActionResult> {
     const { error } = await contentDb().from("content_niches").delete().eq("id", str(fd, "id"));
     if (error) throw new Error(error.message);
     refresh();
-    redirect("/social/nischen");
+    redirect("/social/leitfaden/nischen");
+  });
+}
+
+// ── Ideas ─────────────────────────────────────────────────────────────
+
+/** Claude writes new ideas: tops every niche up, or adds two to one niche. */
+export async function generateIdeas(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const client = await clientById(str(fd, "client_id"));
+    const nicheId = strOrNull(fd, "niche_id");
+    const r = await fillIdeas(client, nicheId ? { nicheId, add: 2 } : { target: 3 });
+    refresh();
+    if (!r.saved && r.errors.length) throw new Error(r.errors.join(" · "));
+  });
+}
+
+function shotsFromForm(fd: FormData): Shot[] {
+  const shots: Shot[] = [];
+  for (let i = 0; i < 16; i++) {
+    const what = str(fd, `s${i}_what`);
+    if (!what) continue;
+    const who = str(fd, `s${i}_who`) as ShotOwner;
+    const sec = Number(str(fd, `s${i}_sec`));
+    shots.push({
+      who: ["member", "cutter", "archiv"].includes(who) ? who : "member",
+      what,
+      say: strOrNull(fd, `s${i}_say`),
+      text: strOrNull(fd, `s${i}_text`),
+      seconds: Number.isFinite(sec) && sec > 0 ? Math.round(sec) : null,
+    });
+  }
+  return shots;
+}
+
+/** First day from tomorrow on which this member has nothing to shoot yet. */
+async function nextFreeShootDay(client: ContentClient, memberId: string): Promise<string> {
+  const start = addDays(todayIn(client.timezone), 1);
+  const { data } = await contentDb()
+    .from("content_items")
+    .select("shoot_due")
+    .eq("member_id", memberId)
+    .eq("status", "geplant")
+    .gte("shoot_due", start);
+  const busy = new Set(((data ?? []) as { shoot_due: string | null }[]).map((r) => r.shoot_due));
+  for (let i = 0; i < 28; i++) {
+    const d = addDays(start, i);
+    if (!busy.has(d)) return d;
+  }
+  return start;
+}
+
+/** Approved idea → shoot job for the member, with the shot plan and the editor's checklist. */
+async function approve(idea: ContentIdea, shootDue: string | null): Promise<string> {
+  const db = contentDb();
+  if (idea.item_id) return idea.item_id;
+  if (!idea.member_id) throw new Error("Bitte auswählen, wer dreht");
+  const client = await clientById(idea.client_id);
+  const { data: member } = await db.from("content_members").select("*").eq("id", idea.member_id).single<ContentMember>();
+  if (!member) throw new Error("Mitarbeiterin nicht gefunden");
+  const due = shootDue || (await nextFreeShootDay(client, member.id));
+  const publishDay = addDays(due, Math.max(1, client.shoot_lead_days || 2));
+  const brand = brandOf(client);
+  const shots = idea.shots;
+  const brief = [
+    idea.hook ? `Einstieg: „${idea.hook}“` : null,
+    idea.tension ? `Spannung: ${idea.tension}` : null,
+    idea.reward ? `Auflösung: ${idea.reward}` : null,
+    idea.bridge ? `Zum Schluss: ${idea.bridge}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const notes = [
+    ...shots
+      .map((s, i) => ({ s, i }))
+      .filter((x) => x.s.who !== "member")
+      .map((x) => `Shot ${x.i + 1} (${x.s.who === "cutter" ? "Cutterin" : "Archiv"}): ${x.s.what}${x.s.text ? ` · Text: „${x.s.text}“` : ""}`),
+    ...idea.cutter_notes,
+    ...brand.checklist,
+  ].map((text) => ({ text, done: false }));
+  const caption = [idea.caption, idea.legal].filter(Boolean).join("\n\n") || null;
+  const { data: item, error } = await db
+    .from("content_items")
+    .insert({
+      client_id: client.id,
+      member_id: member.id,
+      kind: "reel",
+      area: member.area,
+      title: idea.title,
+      brief,
+      shots: shots
+        .filter((s) => s.who === "member")
+        .map((s) => (s.say ? `${s.what} · sagt: „${s.say}“` : s.what)),
+      shot_plan: shots,
+      shoot_due: due,
+      publish_at: localToIso(publishDay, client.reel_time, client.timezone),
+      status: "geplant",
+      inspo_url: idea.inspo_url,
+      edit_notes: notes,
+      caption,
+      idea_id: idea.id,
+    })
+    .select("id")
+    .single<{ id: string }>();
+  if (error || !item) throw new Error(error?.message ?? "Anlegen fehlgeschlagen");
+  await db.from("content_ideas").update({ status: "freigegeben", item_id: item.id }).eq("id", idea.id);
+  return item.id;
+}
+
+async function ideaById(id: string): Promise<ContentIdea> {
+  const { data } = await contentDb().from("content_ideas").select("*").eq("id", id).maybeSingle<ContentIdea>();
+  if (!data) throw new Error("Idee nicht gefunden");
+  return data;
+}
+
+/** Edit form of an idea: save, or save and approve (intent=approve). */
+export async function saveIdea(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const idea = await ideaById(str(fd, "id"));
+    const inspo = strOrNull(fd, "inspo_url");
+    if (inspo && !embedUrl(inspo)) throw new Error("Inspo: bitte einen Instagram-Reel- oder TikTok-Video-Link einfügen");
+    const hookChoice = str(fd, "hook_choice");
+    const hook = hookChoice === "custom" ? strOrNull(fd, "hook_custom") : hookChoice || idea.hook;
+    const shots = shotsFromForm(fd);
+    if (!shots.length) throw new Error("Mindestens ein Shot wird gebraucht");
+    const patch = {
+      title: str(fd, "title") || idea.title,
+      member_id: strOrNull(fd, "member_id"),
+      hook,
+      hooks: hookChoice === "custom" && hook ? [hook, ...idea.hooks.filter((h) => h !== hook)].slice(0, 4) : idea.hooks,
+      tension: strOrNull(fd, "tension"),
+      reward: strOrNull(fd, "reward"),
+      bridge: strOrNull(fd, "bridge"),
+      shots,
+      props: lines(str(fd, "props")),
+      cutter_notes: lines(str(fd, "cutter_notes")),
+      caption: strOrNull(fd, "caption"),
+      legal: strOrNull(fd, "legal"),
+      inspo_url: inspo,
+      inspo_why: strOrNull(fd, "inspo_why"),
+      ...(inspo !== idea.inspo_url ? { inspo_account: null, inspo_views: null, inspo_platform: null } : {}),
+    };
+    const { error } = await contentDb().from("content_ideas").update(patch).eq("id", idea.id);
+    if (error) throw new Error(error.message);
+    if (str(fd, "intent") === "approve") {
+      const itemId = await approve({ ...idea, ...patch } as ContentIdea, strOrNull(fd, "shoot_due"));
+      refresh();
+      redirect(`/social/ideen?ok=${itemId}`);
+    }
+    refresh();
+  });
+}
+
+/** Quick approve from the card, with the suggested member and the next free day. */
+export async function approveIdea(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    await approve(await ideaById(str(fd, "id")), null);
+    refresh();
+  });
+}
+
+export async function setIdeaStatus(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const status = str(fd, "status");
+    if (!["neu", "verworfen"].includes(status)) throw new Error("Ungültiger Status");
+    await contentDb().from("content_ideas").update({ status }).eq("id", str(fd, "id")).is("item_id", null);
+    refresh();
+  });
+}
+
+/** Claude rewrites an idea with Leon's comment. */
+export async function rewriteIdeaAction(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const idea = await ideaById(str(fd, "id"));
+    if (idea.item_id) throw new Error("Schon freigegeben – bitte im Drehauftrag ändern");
+    const client = await clientById(idea.client_id);
+    await rewriteIdea(client, idea, str(fd, "comment"));
+    refresh();
   });
 }

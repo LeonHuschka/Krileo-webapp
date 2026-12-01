@@ -32,12 +32,22 @@ export function UploadButton({
   itemId,
   multiple = true,
   className,
+  shotIndex,
+  advance = true,
+  pickLabel,
+  compact = false,
 }: {
   role: "member" | "va";
   token: string;
   itemId: string;
   multiple?: boolean;
   className?: string;
+  /** File the takes under this shot (0-based) of the video's shot plan. */
+  shotIndex?: number;
+  /** Move the video on to the editor after the last file (off for per-shot uploads). */
+  advance?: boolean;
+  pickLabel?: string;
+  compact?: boolean;
 }) {
   const t = role === "va" ? EN : DE;
   const input = useRef<HTMLInputElement>(null);
@@ -57,10 +67,17 @@ export function UploadButton({
         const f = list[i];
         setLabel(t.uploading(i + 1, list.length));
         setProgress(0);
-        const s = await startUpload({ role, token, itemId, name: f.name, mime: f.type, size: f.size });
+        const s = await startUpload({ role, token, itemId, name: f.name, mime: f.type, size: f.size, shotIndex });
         if (!s.ok) throw new Error(s.error);
         const fileId = await uploadToDrive(s.url, f, setProgress);
-        const done = await finishUpload({ role, token, itemId, fileId, last: i === list.length - 1 });
+        const done = await finishUpload({
+          role,
+          token,
+          itemId,
+          fileId,
+          last: advance && i === list.length - 1,
+          shotIndex,
+        });
         if (!done.ok) throw new Error(done.error);
       }
       setState("done");
@@ -103,13 +120,15 @@ export function UploadButton({
           className={
             role === "va"
               ? "rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
-              : "w-full rounded-2xl bg-[#2F4A3F] px-6 py-5 text-xl font-medium text-[#F7E5C5] shadow-md active:scale-[0.99]"
+              : compact
+                ? "w-full rounded-xl bg-[#2F4A3F] px-4 py-3 text-base font-medium text-[#F7E5C5] shadow-sm active:scale-[0.99]"
+                : "w-full rounded-2xl bg-[#2F4A3F] px-6 py-5 text-xl font-medium text-[#F7E5C5] shadow-md active:scale-[0.99]"
           }
         >
-          {t.pick}
+          {pickLabel ?? t.pick}
         </button>
       )}
-      {state === "done" && <p className="mt-3 font-medium text-emerald-700">{t.done}</p>}
+      {state === "done" && <p className="mt-3 font-medium text-emerald-700">{compact ? "✅ Angekommen" : t.done}</p>}
       {state === "error" && (
         <p className="mt-3 text-red-700">
           {t.error}

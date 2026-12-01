@@ -5,8 +5,8 @@
       "schedule": "0 4 * * *"
     },
     {
-      "path": "/api/cron/content-research",
-      "schedule": "0 5 * * *"
+      "path": "/api/cron/content-ideas",
+      "schedule": "0 17 * * 0"
     }
   ]
 }

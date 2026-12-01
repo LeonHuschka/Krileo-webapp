@@ -30,6 +30,7 @@ export type ContentClient = {
   coordinator_phone: string | null;
   research_brief: string | null;
   research_hashtags: string[];
+  brand: BrandKit | Record<string, never>;
   created_at: string;
 };
 
@@ -86,6 +87,8 @@ export type ContentMember = {
   area: string;
   phone: string | null;
   token: string;
+  user_id: string | null;
+  email: string | null;
   active: boolean;
   position: number;
   created_at: string;
@@ -188,6 +191,8 @@ export type ContentItem = {
   inspo_id: string | null;
   inspo_url: string | null;
   edit_notes: EditNote[];
+  shot_plan: Shot[] | null;
+  idea_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -201,7 +206,66 @@ export type ContentUpload = {
   size: number | null;
   mime: string | null;
   uploaded_by: string | null;
+  shot_index: number | null;
   created_at: string;
+};
+
+/** One shot of a video: who makes it, what to film, what to say, text on screen. */
+export type ShotOwner = "member" | "cutter" | "archiv";
+export type Shot = {
+  who: ShotOwner;
+  what: string;
+  say: string | null;
+  text: string | null;
+  seconds: number | null;
+};
+
+export type IdeaStatus = "neu" | "freigegeben" | "verworfen";
+
+/** A video idea (written by Claude or by hand), reviewed, then turned into a shoot job. */
+export type ContentIdea = {
+  id: string;
+  client_id: string;
+  niche_id: string | null;
+  member_id: string | null;
+  status: IdeaStatus;
+  source: "ai" | "manual";
+  title: string;
+  format: string | null;
+  why_now: string | null;
+  hooks: string[];
+  hook: string | null;
+  tension: string | null;
+  reward: string | null;
+  bridge: string | null;
+  shots: Shot[];
+  props: string[];
+  cutter_notes: string[];
+  caption: string | null;
+  legal: string | null;
+  inspo_url: string | null;
+  inspo_platform: string | null;
+  inspo_account: string | null;
+  inspo_views: number | null;
+  inspo_why: string | null;
+  item_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Recognition rules every reel of a client follows (the "Oase-Klammer"). */
+export type BrandKit = {
+  name: string;
+  summary: string;
+  rules: { title: string; text: string }[];
+  /** Series title per niche slug, e.g. head-spa → "Oase-Auszeit". */
+  series: Record<string, string>;
+  /** Accent colour per niche slug (soft label colour). */
+  colors: Record<string, string>;
+  /** What the editor checks on every cut. */
+  checklist: string[];
+  /** Things the client ruled out. */
+  noGos: string[];
 };
 
 export type ContentLead = {

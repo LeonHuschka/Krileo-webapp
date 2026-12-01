@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { currentClient } from "@/lib/content/social";
+import { teamMemberOf } from "@/lib/content/team-auth";
 
 export default async function AppLayout({
   children,
@@ -16,6 +17,9 @@ export default async function AppLayout({
   } = await supabase.auth.getUser();
 
   if (!user) redirect("/login");
+
+  // Team members of a client have their own area and never see the agency app.
+  if (await teamMemberOf(user.id)) redirect("/meine-videos");
 
   const { data: profile } = await supabase
     .from("user_profiles")

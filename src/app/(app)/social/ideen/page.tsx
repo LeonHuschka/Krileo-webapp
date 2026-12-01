@@ -1,0 +1,214 @@
+import Link from "next/link";
+import { ArrowRight, Check, RotateCcw, Sparkles, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ActionForm } from "@/components/content/action-form";
+import { ReelEmbed, embedUrl } from "@/components/content/reel";
+import { brandOf } from "@/lib/content/brand";
+import { contentDb } from "@/lib/content/db";
+import { currentClient } from "@/lib/content/social";
+import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
+import { cn } from "@/lib/utils";
+import { approveIdea, generateIdeas, setIdeaStatus } from "../actions";
+import { NoClient, PageHeader, PillTabs, fmtNum } from "../shared";
+
+export const dynamic = "force-dynamic";
+// Writing ideas (web search + script) takes a minute or two.
+export const maxDuration = 300;
+
+const TABS: { key: IdeaStatus; label: string }[] = [
+  { key: "neu", label: "Zum Prüfen" },
+  { key: "freigegeben", label: "Freigegeben" },
+  { key: "verworfen", label: "Verworfen" },
+];
+
+export default async function IdeasPage({ searchParams }: { searchParams: { s?: string; n?: string; ok?: string } }) {
+  const { client } = await currentClient();
+  if (!client) {
+    return (
+      <div className="space-y-6 p-4 md:p-6">
+        <PageHeader title="Ideen" />
+        <NoClient />
+      </div>
+    );
+  }
+  const tab = (TABS.find((t) => t.key === searchParams.s)?.key ?? "neu") as IdeaStatus;
+  const db = contentDb();
+  const [{ data: nRows }, { data: mRows }, { data: iRows }] = await Promise.all([
+    db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
+    db.from("content_members").select("*").eq("client_id", client.id),
+    db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
+  ]);
+  const niches = (nRows ?? []) as ContentNiche[];
+  const members = (mRows ?? []) as ContentMember[];
+  const all = (iRows ?? []) as ContentIdea[];
+  const niche = niches.find((n) => n.slug === searchParams.n) ?? null;
+  const ideas = all.filter((i) => i.status === tab && (!niche || i.niche_id === niche.id));
+  const brand = brandOf(client);
+  const approvedItem = searchParams.ok ? all.find((i) => i.item_id === searchParams.ok) : undefined;
+  const approvedMember = approvedItem ? members.find((m) => m.id === approvedItem.member_id) : undefined;
+  const qs = (patch: Record<string, string | null>) => {
+    const p = new URLSearchParams();
+    const s = "s" in patch ? patch.s : tab;
+    const n = "n" in patch ? patch.n : niche?.slug ?? null;
+    if (s && s !== "neu") p.set("s", s);
+    if (n) p.set("n", n);
+    const q = p.toString();
+    return `/social/ideen${q ? `?${q}` : ""}`;
+  };
+
+  return (
+    <div className="space-y-5 p-4 md:p-6">
+      <PageHeader
+        title="Ideen"
+        subtitle="Claude schreibt jeden Sonntag neue Reel-Ideen pro Nische, mit Vorbild-Video und Shot-Liste. Du prüfst, änderst und gibst frei; dann landet der Drehauftrag bei der Frau."
+      >
+        <ActionForm action={generateIdeas} success="Neue Ideen sind da">
+          <input type="hidden" name="client_id" value={client.id} />
+          {niche && <input type="hidden" name="niche_id" value={niche.id} />}
+          <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
+            <Sparkles /> {niche ? `2 neue für ${niche.name}` : "Neue Ideen schreiben"}
+          </Button>
+        </ActionForm>
+      </PageHeader>
+
+      {approvedItem && (
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+          Freigegeben: „{approvedItem.title}“ liegt jetzt bei {approvedMember?.name ?? "der Frau"} unter „Meine Videos“.{" "}
+          <Link href={`/social/video/${approvedItem.item_id}`} className="underline">
+            Drehauftrag ansehen
+          </Link>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PillTabs
+          current={tab}
+          tabs={TABS.map((t) => ({
+            ...t,
+            href: qs({ s: t.key }),
+            count: all.filter((i) => i.status === t.key && (!niche || i.niche_id === niche.id)).length,
+          }))}
+        />
+        <div className="flex flex-wrap gap-1.5">
+          <Link
+            href={qs({ n: null })}
+            className={cn("rounded-full px-3 py-1 text-xs", !niche ? "bg-white/20 text-white" : "bg-white/5 text-white/70 hover:bg-white/10")}
+          >
+            Alle Nischen
+          </Link>
+          {niches.map((n) => (
+            <Link
+              key={n.id}
+              href={qs({ n: n.slug })}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs",
+                niche?.id === n.id ? "bg-white/20 text-white" : "bg-white/5 text-white/70 hover:bg-white/10",
+              )}
+            >
+              <span className="h-2 w-2 rounded-full" style={{ background: brand.colors[n.slug] ?? "#C99A45" }} />
+              {n.name}
+              <span className="opacity-60">{all.filter((i) => i.niche_id === n.id && i.status === "neu").length}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {ideas.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">
+          {tab === "neu" ? "Gerade nichts zu prüfen. „Neue Ideen schreiben“ oder bis Sonntag warten." : "Hier ist noch nichts."}
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          {ideas.map((idea) => {
+            const n = niches.find((x) => x.id === idea.niche_id);
+            const m = members.find((x) => x.id === idea.member_id);
+            const secs = idea.shots.reduce((a, s) => a + (s.seconds ?? 0), 0);
+            const filmed = idea.shots.filter((s) => s.who === "member").length;
+            return (
+              <article key={idea.id} className="glass-card flex flex-col gap-3 overflow-hidden rounded-2xl p-4">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: n ? brand.colors[n.slug] ?? "#C99A45" : "#C99A45" }} />
+                    {n?.name ?? "Ohne Nische"}
+                    {n && brand.series[n.slug] && <span className="text-white/50">· {brand.series[n.slug]}</span>}
+                  </span>
+                  <span className="text-white/70">{m ? `dreht: ${m.name}` : "wer dreht?"}</span>
+                </div>
+
+                {idea.inspo_url && embedUrl(idea.inspo_url) ? (
+                  <ReelEmbed url={idea.inspo_url} title={`Vorbild für ${idea.title}`} height={470} />
+                ) : (
+                  <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-white/15 text-xs text-white/45">
+                    Kein Vorbild-Video gefunden. In der Bearbeitung einen Link einfügen.
+                  </div>
+                )}
+                {idea.inspo_url && (
+                  <p className="text-xs text-white/50">
+                    Vorbild{idea.inspo_account ? ` @${idea.inspo_account}` : ""}
+                    {idea.inspo_views ? ` · ${fmtNum(idea.inspo_views)} Aufrufe` : ""}
+                    {idea.inspo_why ? ` · ${idea.inspo_why}` : ""}
+                  </p>
+                )}
+
+                <div>
+                  <h3 className="text-lg font-semibold leading-snug">{idea.title}</h3>
+                  {idea.hook && <p className="mt-1 text-sm text-white/85">„{idea.hook}“</p>}
+                </div>
+                {idea.why_now && (
+                  <p className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-xs text-violet-100">Warum jetzt: {idea.why_now}</p>
+                )}
+                <p className="text-xs text-white/55">
+                  {idea.format ?? "Reel"} · {idea.shots.length} Shots, davon {filmed} zum Filmen{secs ? ` · ca. ${secs} Sek.` : ""}
+                </p>
+
+                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+                  {tab === "neu" && (
+                    <>
+                      <ActionForm action={approveIdea} success="Freigegeben">
+                        <input type="hidden" name="id" value={idea.id} />
+                        <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-500" disabled={!idea.member_id}>
+                          <Check /> Freigeben
+                        </Button>
+                      </ActionForm>
+                      <ActionForm action={setIdeaStatus}>
+                        <input type="hidden" name="id" value={idea.id} />
+                        <input type="hidden" name="status" value="verworfen" />
+                        <button className="rounded-full p-1.5 text-white/60 hover:bg-white/10" title="Verwerfen">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </ActionForm>
+                    </>
+                  )}
+                  {tab === "verworfen" && (
+                    <ActionForm action={setIdeaStatus}>
+                      <input type="hidden" name="id" value={idea.id} />
+                      <input type="hidden" name="status" value="neu" />
+                      <button className="flex items-center gap-1 rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10">
+                        <RotateCcw className="h-3.5 w-3.5" /> Wiederherstellen
+                      </button>
+                    </ActionForm>
+                  )}
+                  {tab === "freigegeben" && idea.item_id ? (
+                    <Link
+                      href={`/social/video/${idea.item_id}`}
+                      className="ml-auto flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20"
+                    >
+                      Zum Drehauftrag <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/social/ideen/${idea.id}`}
+                      className="ml-auto flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20"
+                    >
+                      Öffnen und bearbeiten <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

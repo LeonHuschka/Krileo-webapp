@@ -6,8 +6,9 @@ import { ReelEmbed, ReelStats } from "@/components/content/reel";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
 import type { ContentNiche, NicheAnchor } from "@/lib/content/types";
-import { deleteNiche, saveNiche } from "../actions";
-import { Glass, NoClient, PageHeader, PillTabs, inputCls } from "../shared";
+import { deleteNiche, saveNiche } from "../../actions";
+import { Glass, NoClient, PageHeader, PillTabs, inputCls } from "../../shared";
+import { LeitfadenTabs } from "../tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -38,29 +39,31 @@ export default async function NischenPage({
   return (
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
-        title="Nischen"
-        subtitle="Pro Nische zwei virale Anker-Reels als Richtung. Die Baseline bleibt, der Rahmen davor wechselt jedes Mal."
+        title="Leitfaden"
+        subtitle="Pro Nische zwei Anker-Reels als Richtung. Die Baseline bleibt, der Rahmen davor wechselt jedes Mal. Claude nutzt das als Grundlage für die Ideen."
       >
         {niche && !editing && (
           <Button asChild size="sm" variant="outline">
-            <Link href={`/social/nischen?n=${niche.slug}&edit=1`}>
+            <Link href={`/social/leitfaden/nischen?n=${niche.slug}&edit=1`}>
               <Pencil /> Bearbeiten
             </Link>
           </Button>
         )}
         {!creating && (
           <Button asChild size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
-            <Link href="/social/nischen?neu=1">
+            <Link href="/social/leitfaden/nischen?neu=1">
               <Plus /> Nische
             </Link>
           </Button>
         )}
       </PageHeader>
 
+      <LeitfadenTabs current="nischen" />
+
       {niches.length > 0 && (
         <PillTabs
           current={creating ? "__neu" : niche?.slug ?? ""}
-          tabs={niches.map((n) => ({ key: n.slug, label: n.name, href: `/social/nischen?n=${n.slug}` }))}
+          tabs={niches.map((n) => ({ key: n.slug, label: n.name, href: `/social/leitfaden/nischen?n=${n.slug}` }))}
         />
       )}
 
@@ -78,7 +81,7 @@ export default async function NischenPage({
             ))}
             {niche.anchors.length < 2 && (
               <Link
-                href={`/social/nischen?n=${niche.slug}&edit=1`}
+                href={`/social/leitfaden/nischen?n=${niche.slug}&edit=1`}
                 className="flex min-h-[300px] items-center justify-center rounded-2xl border border-dashed border-white/15 text-sm text-white/50 hover:bg-white/5"
               >
                 <Plus className="mr-1 h-4 w-4" /> Anker-Reel hinzufügen
@@ -179,7 +182,7 @@ function NicheForm({ clientId, niche }: { clientId: string; niche?: ContentNiche
   const anchors = [0, 1].map((i) => niche?.anchors[i]);
   const frames = Array.from({ length: 8 }, (_, i) => niche?.frames[i]);
   const num = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
-  const back = niche ? `/social/nischen?n=${niche.slug}` : "/social/nischen";
+  const back = niche ? `/social/leitfaden/nischen?n=${niche.slug}` : "/social/leitfaden/nischen";
 
   return (
     <div className="space-y-4">

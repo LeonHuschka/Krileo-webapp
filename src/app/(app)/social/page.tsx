@@ -42,11 +42,10 @@ export default async function SocialDashboard() {
     db.from("content_members").select("*").eq("client_id", client.id).eq("active", true).order("position"),
     db.from("content_leads").select("*").eq("client_id", client.id).gte("lead_date", addDays(today, -30)),
     db
-      .from("content_inspo")
+      .from("content_ideas")
       .select("id", { count: "exact", head: true })
       .eq("client_id", client.id)
-      .eq("status", "neu")
-      .gte("ai_score", 60),
+      .eq("status", "neu"),
   ]);
   const items = (rows ?? []) as ContentItem[];
   const members = (mem ?? []) as ContentMember[];
@@ -131,7 +130,7 @@ export default async function SocialDashboard() {
         <Tile icon={Clapperboard} tone="text-zinc-200 bg-white/10" label="Zu drehen" value={String(toShoot)} sub="beim Team" href="/social/planung" />
         <Tile icon={Scissors} tone="text-sky-300 bg-sky-500/15" label="Im Schnitt" value={String(toEdit)} sub="bei der VA" href="/social/editing" />
         <Tile icon={Send} tone="text-amber-300 bg-amber-500/15" label="Bereit" value={String(ready)} sub="zur Freigabe" href="/social/posting" />
-        <Tile icon={Telescope} tone="text-fuchsia-300 bg-fuchsia-500/15" label="Neue Ideen" value={String(ideas ?? 0)} sub="Research ≥ 60 Punkte" href="/social/research" />
+        <Tile icon={Telescope} tone="text-fuchsia-300 bg-fuchsia-500/15" label="Neue Ideen" value={String(ideas ?? 0)} sub="zum Prüfen" href="/social/ideen" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">

@@ -42,6 +42,13 @@ export async function requireAdmin(): Promise<{ id: string; email: string | null
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Nicht angemeldet");
+  // Team members of a client (own login, /meine-videos) are no admins.
+  const { data: member } = await contentDb()
+    .from("content_members")
+    .select("id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (member) throw new Error("Kein Zugriff");
   return { id: user.id, email: user.email ?? null };
 }
 

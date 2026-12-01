@@ -58,6 +58,7 @@ export async function startUpload(input: {
   name: string;
   mime: string;
   size: number;
+  shotIndex?: number;
 }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   try {
     const a = await access(input.role, input.token, input.itemId);
@@ -67,7 +68,9 @@ export async function startUpload(input: {
     const day = a.item.publish_at ? isoToLocal(a.item.publish_at, a.client.timezone).date : null;
     const folder = await ensureItemFolder(a.client, a.item, a.member?.name ?? null, day);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-    const name = input.role === "va" ? `SCHNITT_${stamp}_${input.name}` : `ROH_${a.who}_${stamp}_${input.name}`;
+    const shot = typeof input.shotIndex === "number" ? `Shot${input.shotIndex + 1}_` : "";
+    const name =
+      input.role === "va" ? `SCHNITT_${stamp}_${input.name}` : `ROH_${a.who}_${shot}${stamp}_${input.name}`;
     const url = await createUploadSession({
       name,
       mime: input.mime || "video/mp4",
@@ -87,6 +90,7 @@ export async function finishUpload(input: {
   itemId: string;
   fileId: string;
   last: boolean;
+  shotIndex?: number;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const a = await access(input.role, input.token, input.itemId);
@@ -103,6 +107,7 @@ export async function finishUpload(input: {
       size: meta.size ? Number(meta.size) : null,
       mime: meta.mimeType,
       uploaded_by: a.who,
+      shot_index: input.role === "member" && typeof input.shotIndex === "number" ? input.shotIndex : null,
     });
     const now = new Date().toISOString();
     if (input.role === "va") {
@@ -124,10 +129,37 @@ export async function finishUpload(input: {
       await db.from("content_items").update({ status: "gedreht", shot_at: now, note_member: null }).eq("id", a.item.id);
     }
     revalidatePath(input.role === "va" ? `/va/${input.token}` : `/d/${input.token}`, "layout");
+    revalidatePath("/meine-videos", "layout");
     revalidatePath("/social", "layout");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Speichern fehlgeschlagen" };
+  }
+}
+
+/** The team member is done with all shots: the video goes to the editor. */
+export async function sendToCutter(input: {
+  token: string;
+  itemId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const a = await access("member", input.token, input.itemId);
+    if (a.item.status !== "geplant") return { ok: true };
+    const { count } = await contentDb()
+      .from("content_uploads")
+      .select("id", { count: "exact", head: true })
+      .eq("item_id", a.item.id)
+      .eq("kind", "raw");
+    if (!count) return { ok: false, error: "Bitte zuerst mindestens eine Aufnahme hochladen" };
+    await contentDb()
+      .from("content_items")
+      .update({ status: "gedreht", shot_at: new Date().toISOString(), note_member: null })
+      .eq("id", a.item.id);
+    revalidatePath("/meine-videos", "layout");
+    revalidatePath("/social", "layout");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Hat nicht geklappt" };
   }
 }
 

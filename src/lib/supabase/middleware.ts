@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_ROUTES = ["/login", "/signup", "/auth"];
+// /einladung/<token>: a team member creates her own login from her invite link.
+const PUBLIC_ROUTES = ["/login", "/signup", "/auth", "/einladung"];
 
 // Machine-to-machine endpoints that authenticate themselves (webhook
 // shared-secret, cron Bearer/UA). They must NOT be redirected to /login

@@ -3,9 +3,10 @@ import { ExternalLink, Lightbulb, Sparkles } from "lucide-react";
 import { ReelEmbed, ReelStats } from "@/components/content/reel";
 import { CONTENT_TYPES, type ContentType } from "@/lib/content/content-types";
 import { cn } from "@/lib/utils";
-import { Glass, PageHeader } from "../shared";
+import { Glass, PageHeader } from "../../shared";
+import { LeitfadenTabs } from "../tabs";
 
-export const metadata = { title: "Inspo · Content-Formen" };
+export const metadata = { title: "Leitfaden · Content-Formen" };
 
 const SCORES: { key: "effort" | "reach" | "trust" | "bookings"; label: string; tone: string }[] = [
   { key: "effort", label: "Aufwand", tone: "bg-sky-400" },
@@ -35,9 +36,10 @@ export default function InspoPage() {
   return (
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
-        title="Inspo"
+        title="Leitfaden"
         subtitle={`Welche Form von Content wofür? ${CONTENT_TYPES.length} Formen im Vergleich, vom Vlog bis zur Story, mit Beispielen und Ideen für die Balance Oase.`}
       />
+      <LeitfadenTabs current="formen" />
 
       <Glass className="overflow-x-auto p-0">
         <table className="w-full min-w-[760px] text-sm">

@@ -24,12 +24,14 @@ export async function TeamSection({ client }: { client: ContentClient }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Jede Mitarbeiterin bekommt einen eigenen Link ohne Login. Dort sieht sie ihre Drehaufträge und lädt die Videos hoch –
-        direkt in den Google-Drive-Ordner. Die WhatsApp-Nachricht mit ihrem Wochenplan gibt es in der Wochenplanung.
+        Jede Mitarbeiterin legt sich über ihren Einladungslink einmal einen eigenen Zugang an (E-Mail und Passwort). Danach
+        sieht sie unter „Meine Videos“ ihre Drehaufträge Shot für Shot und lädt die Aufnahmen direkt hoch, in den
+        Google-Drive-Ordner.
       </p>
       <div className="grid gap-3 md:grid-cols-2">
         {members.map((m) => {
           const link = `${base}/d/${m.token}`;
+          const invite = `${base}/einladung/${m.token}`;
           return (
             <Glass key={m.id} className={m.active ? "space-y-3" : "space-y-3 opacity-50"}>
               <ActionForm action={saveMember} success="Gespeichert" className="grid grid-cols-2 gap-2">
@@ -45,7 +47,14 @@ export async function TeamSection({ client }: { client: ContentClient }) {
                 </div>
               </ActionForm>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <CopyButton text={link} label="Link kopieren" />
+                {m.user_id ? (
+                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                    Zugang aktiv{m.email ? `: ${m.email}` : ""}
+                  </span>
+                ) : (
+                  <CopyButton text={invite} label="Einladungslink kopieren" />
+                )}
+                <CopyButton text={link} label="Alter Link (ohne Login)" />
                 <a href={link} target="_blank" rel="noreferrer" className="underline">
                   Ihre Seite
                 </a>

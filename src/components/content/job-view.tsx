@@ -78,12 +78,61 @@ export function JobView({
               {item.publish_at && <Chip>{de ? "Posten" : "Goes live"} {fmt(item.publish_at)}</Chip>}
             </div>
             {item.brief && <p className="whitespace-pre-line rounded-xl bg-white/5 p-3 text-sm text-white/80">{item.brief}</p>}
-            {item.shots.length > 0 && (
-              <ol className="list-decimal space-y-0.5 pl-5 text-sm text-white/70">
-                {item.shots.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
+            {item.shot_plan && item.shot_plan.length > 0 ? (
+              <ol className="space-y-1.5 text-sm">
+                {item.shot_plan.map((s, i) => {
+                  const takes = raws.filter((u) => u.shot_index === i).length;
+                  const owner =
+                    s.who === "member"
+                      ? member?.name ?? (de ? "Team" : "Team")
+                      : s.who === "cutter"
+                        ? de
+                          ? "Cutterin"
+                          : "Editor"
+                        : de
+                          ? "Archiv"
+                          : "Archive";
+                  return (
+                    <li key={i} className="flex gap-2 rounded-xl bg-white/[0.04] px-3 py-2">
+                      <span className="w-5 shrink-0 text-right font-semibold text-violet-300">{i + 1}</span>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Chip
+                            className={
+                              s.who === "member"
+                                ? "border-sky-500/30 bg-sky-500/15 text-sky-200"
+                                : "border-violet-500/30 bg-violet-500/15 text-violet-200"
+                            }
+                          >
+                            {owner}
+                          </Chip>
+                          {s.seconds ? <span className="text-xs text-white/45">{s.seconds}s</span> : null}
+                          {s.who === "member" &&
+                            (takes ? (
+                              <span className="text-xs text-emerald-300">
+                                ✓ {takes} {de ? "Take" : "take"}
+                                {takes > 1 ? "s" : ""}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-rose-300">{de ? "fehlt noch" : "missing"}</span>
+                            ))}
+                        </div>
+                        <p className="text-white/85">{s.what}</p>
+                        {s.say && <p className="text-white/70">🗣 „{s.say}“</p>}
+                        {s.text && <p className="text-white/60">{de ? "Text im Bild" : "On-screen text"}: „{s.text}“</p>}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
+            ) : (
+              item.shots.length > 0 && (
+                <ol className="list-decimal space-y-0.5 pl-5 text-sm text-white/70">
+                  {item.shots.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ol>
+              )
             )}
             {item.note_va && (
               <p className="rounded-xl border-l-4 border-amber-500 bg-amber-500/10 p-3 text-sm">

@@ -125,6 +125,7 @@ Beispiel:
 - Payoff: the pepper glass turning clear, text „Paprika gewinnt!“ (= Pepper wins!)
 - End with her closing line, then the brand endcard. German subtitles, light upbeat music, max. 35 s
 
+Unser Logo (der goldene Schmetterling) muss in jedem Video im Bild sein, als Anstecker oder im Hintergrund.
 Jedes Video beginnt damit, dass sie „So Schätzele“ sagt (unsere feste Begrüßung, steht auf ihrer Erinnerungsliste). Das musst du nicht extra in den Auftrag schreiben; in den edit_notes beginnt das Video mit diesem Gruß, direkt danach der Hook.
 Wenn es ein passendes Vorbild-Video gibt, umso besser: dann kann man sich die Idee sofort vorstellen.
 Gute Reels: Hook in der ersten Sekunde, eine offene Frage bis zum Schluss, am Ende ein Satz Wissen oder Ergebnis. 20–40 Sekunden, ein Gedanke pro Reel, Ansprache du. Wähle Ideen, die eine Frau mit dem Handy im Laden in einem Rutsch filmen kann.`;

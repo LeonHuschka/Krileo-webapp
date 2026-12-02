@@ -12,7 +12,7 @@ import type { ContentUpload } from "@/lib/content/types";
 import { SendToCutter } from "./send-button";
 
 const FILM_RULES = [
-  "Den goldenen Schmetterling (unser Logo) anstecken",
+  "Unser Logo muss immer im Bild sein (Schmetterling-Anstecker oder Logo im Hintergrund)",
   "Am Anfang immer „So Schätzele“",
   "Handy hochkant, Licht von vorne",
   "Lieber 2x aufnehmen, wir sortieren aus",

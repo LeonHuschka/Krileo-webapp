@@ -7,6 +7,7 @@ import { ReelEmbed, embedUrl } from "@/components/content/reel";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
+import { daysUntil } from "@/lib/content/time";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 import { approveIdea, createOwnIdea, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
@@ -34,11 +35,14 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
   }
   const tab = (TABS.find((t) => t.key === searchParams.s)?.key ?? "neu") as IdeaStatus;
   const db = contentDb();
-  const [{ data: nRows }, { data: mRows }, { data: iRows }] = await Promise.all([
+  const [{ data: nRows }, { data: mRows }, { data: iRows }, { data: openRows }] = await Promise.all([
     db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
     db.from("content_members").select("*").eq("client_id", client.id),
     db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
+    // What lies in each woman's "Meine Videos" right now: shoot jobs not yet sent to the editor.
+    db.from("content_items").select("member_id, shoot_due").eq("client_id", client.id).eq("status", "geplant"),
   ]);
+  const open = (openRows ?? []) as { member_id: string | null; shoot_due: string | null }[];
   const niches = (nRows ?? []) as ContentNiche[];
   const members = (mRows ?? []) as ContentMember[];
   const all = (iRows ?? []) as ContentIdea[];
@@ -71,6 +75,33 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           </Button>
         </ActionForm>
       </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="mr-1 text-white/50">Offen bei den Mädels:</span>
+        {members
+          .filter((m) => m.active)
+          .map((m) => {
+            const mine = open.filter((o) => o.member_id === m.id);
+            const late = mine.filter((o) => o.shoot_due && daysUntil(o.shoot_due, client.timezone) < 0).length;
+            return (
+              <a
+                key={m.id}
+                href={`/meine-videos?als=${m.id}`}
+                target="_blank"
+                rel="noreferrer"
+                title={`So sieht ${m.name} es`}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-white/20",
+                  mine.length ? "bg-white/10 text-white" : "bg-white/5 text-white/45",
+                )}
+              >
+                {m.name}
+                <span className="font-semibold">{mine.length}</span>
+                {late > 0 && <span className="rounded-full bg-rose-500/80 px-1.5 text-[10px] text-white">{late} überfällig</span>}
+              </a>
+            );
+          })}
+      </div>
 
       {approvedItem && (
         <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">

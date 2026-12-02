@@ -27,6 +27,9 @@ export function contentDb(): SupabaseClient {
   }
   _db = createSupabase(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    // Next.js caches fetch() wherever no cookies are read (token links, cron
+    // jobs), and that cache outlives deploys. Database reads must be fresh.
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
   });
   return _db;
 }

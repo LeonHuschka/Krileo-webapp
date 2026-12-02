@@ -55,7 +55,7 @@ export default async function LeitfadenPage() {
             </span>
           </label>
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-white/55">Daran erkennt man uns (ein Punkt pro Zeile)</span>
+            <span className="text-xs font-medium text-white/55">Unsere Erkennungszeichen, gilt für jedes Video (ein Punkt pro Zeile)</span>
             <textarea name="team_points" rows={5} defaultValue={guide.points.join("\n")} className={inputCls} />
           </label>
           <div>

@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { FILM_TOPICS, FilmCard } from "@/components/content/film-guide";
 import { GuideVideo } from "@/components/content/guide-video";
 import { PreviewBar } from "@/components/content/team-shell";
 import { teamGuide } from "@/lib/content/team-guide";
 import { teamView } from "@/lib/content/team-auth";
 
-const SHOOT_TIPS = [
-  "Handy immer hochkant halten",
-  "Licht von vorne, am besten zum Fenster schauen",
+const ALSO = [
   "Kamera-Linse kurz am Shirt abwischen",
-  "Handy ruhig halten oder irgendwo anlehnen",
   "Lieber 2x aufnehmen, wir sortieren aus",
-  "Nicht zoomen, lieber näher rangehen",
   "Kundinnen nur filmen, wenn sie vorher Ja gesagt haben",
 ];
 
@@ -40,25 +37,27 @@ export default async function TeamGuidePage({ searchParams }: { searchParams: { 
           </Link>
           <p className="mt-4 text-sm uppercase tracking-[0.2em] text-[#C99A45]">Leitfaden</p>
           <h1 className="mt-1 text-3xl" style={{ fontFamily: "var(--font-head)" }}>
-            So erkennt man uns
+            Drehen wie die Oase
           </h1>
+          <p className="mt-2 text-base opacity-80">Einmal durchlesen, dann sitzt es.</p>
         </div>
       </header>
       <main className="mx-auto max-w-xl space-y-8 px-4 py-6 text-lg">
-        <section className="space-y-3">
-          <Heading>Kurz von Leon</Heading>
-          {guide.videoUrl ? (
+        {guide.videoUrl ? (
+          <section className="space-y-3">
+            <Heading>Kurz von Leon</Heading>
             <GuideVideo url={guide.videoUrl} />
-          ) : (
-            <p className="rounded-3xl bg-white p-6 text-center text-base opacity-70 shadow-sm">🎬 Hier kommt bald ein kurzes Video von Leon.</p>
-          )}
-        </section>
+          </section>
+        ) : (
+          <p className="rounded-2xl bg-white/70 px-4 py-3 text-center text-base opacity-70">🎬 Hier kommt bald ein kurzes Video von Leon.</p>
+        )}
 
         <section className="space-y-3">
-          <Heading>Daran erkennt man uns</Heading>
+          <Heading>Unsere {guide.points.length} Erkennungszeichen</Heading>
+          <p className="text-base opacity-70">Gilt für jedes Video, egal welches Thema.</p>
           <ol className="space-y-3">
             {guide.points.map((p, i) => (
-              <li key={i} className="flex gap-4 rounded-3xl bg-white p-5 shadow-sm">
+              <li key={i} className="flex gap-4 rounded-3xl bg-[#2F4A3F] p-5 text-[#F7E5C5] shadow-sm">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#C99A45] text-lg text-white">{i + 1}</span>
                 <span className="pt-1 leading-snug">{p}</span>
               </li>
@@ -66,10 +65,17 @@ export default async function TeamGuidePage({ searchParams }: { searchParams: { 
           </ol>
         </section>
 
-        <section className="space-y-3 rounded-3xl bg-white/60 p-5">
-          <Heading>So filmst du richtig</Heading>
+        <section className="space-y-3">
+          <Heading>So drehst du gut</Heading>
+          {FILM_TOPICS.map((t) => (
+            <FilmCard key={t.key} topic={t} />
+          ))}
+        </section>
+
+        <section className="space-y-2 rounded-3xl bg-white/60 p-5">
+          <Heading>Kurz noch</Heading>
           <ul className="list-disc space-y-1 pl-6 text-base">
-            {SHOOT_TIPS.map((t) => (
+            {ALSO.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>

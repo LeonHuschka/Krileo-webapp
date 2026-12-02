@@ -2,10 +2,11 @@ import type { ContentClient } from "@/lib/content/types";
 
 /** What the team guide (Leitfaden on her phone) shows, unless Leon changed it. */
 export const DEFAULT_TEAM_POINTS = [
-  "Unser Logo ist immer im Bild: Schmetterling-Anstecker oder Logo im Hintergrund",
-  "Jedes Video beginnt mit „So Schätzele“",
-  "Handy hochkant, warmes Licht von vorne",
-  "Schrift, Farben und die Endkarte mit Klangschale macht die Cutterin, so sieht jedes Video nach Oase aus",
+  "🦋 Unser Logo ist immer im Bild: Schmetterling-Anstecker oder Logo im Hintergrund",
+  "👋 Jedes Video beginnt mit „So Schätzele“",
+  "🟩 Was du in die Kamera sagst, sagst du vor der grünen Wand",
+  "☀️ Warmes Licht von vorne, nie kühl",
+  "🔔 Immer derselbe Schluss: Schmetterling-Endkarte mit Klangschale (macht die Cutterin)",
 ];
 
 /** Leon's video and the main points, kept in content_clients.brand next to the brand kit. */

@@ -4,6 +4,7 @@ import { ChevronLeft, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
+import { PhonePreview } from "@/components/content/team-shell";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/lib/content/types";
@@ -67,6 +68,9 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
           )}
           {idea.why_now && (
             <p className="rounded-lg bg-violet-500/15 px-3 py-2 text-sm text-violet-100">Warum jetzt: {idea.why_now}</p>
+          )}
+          {idea.request && (
+            <PhonePreview name={members.find((m) => m.id === idea.member_id)?.name ?? "sie"} title={idea.title} text={idea.request} />
           )}
         </div>
 

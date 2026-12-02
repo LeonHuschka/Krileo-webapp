@@ -911,6 +911,10 @@ export async function saveIdea(fd: FormData): Promise<ActionResult> {
     };
     const { error } = await contentDb().from("content_ideas").update(patch).eq("id", idea.id);
     if (error) throw new Error(error.message);
+    if (str(fd, "intent") === "rewrite") {
+      if (idea.item_id) throw new Error("Schon freigegeben – bitte im Drehauftrag ändern");
+      await rewriteIdea(await clientById(idea.client_id), { ...idea, ...patch } as ContentIdea, str(fd, "comment"));
+    }
     if (str(fd, "intent") === "approve") {
       const itemId = await approve({ ...idea, ...patch } as ContentIdea, strOrNull(fd, "shoot_due"));
       refresh();
@@ -982,14 +986,3 @@ export async function deleteIdea(fd: FormData): Promise<ActionResult> {
   });
 }
 
-/** Claude rewrites an idea with Leon's comment. */
-export async function rewriteIdeaAction(fd: FormData): Promise<ActionResult> {
-  return run(async () => {
-    await requireAdmin();
-    const idea = await ideaById(str(fd, "id"));
-    if (idea.item_id) throw new Error("Schon freigegeben – bitte im Drehauftrag ändern");
-    const client = await clientById(idea.client_id);
-    await rewriteIdea(client, idea, str(fd, "comment"));
-    refresh();
-  });
-}

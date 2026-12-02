@@ -8,7 +8,7 @@ import { PhonePreview } from "@/components/content/team-shell";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/lib/content/types";
-import { deleteIdea, rewriteIdeaAction, saveIdea, setIdeaStatus } from "../../actions";
+import { deleteIdea, saveIdea, setIdeaStatus } from "../../actions";
 import { Glass, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +75,8 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
         </div>
 
         <div className="space-y-4">
-          <ActionForm action={saveIdea} success="Gespeichert" className="space-y-4">
+          {/* key: after a save or a rewrite the fields show what is saved now */}
+          <ActionForm key={idea.updated_at} action={saveIdea} success="Erledigt" className="space-y-4">
             <input type="hidden" name="id" value={idea.id} />
             <fieldset disabled={locked} className="contents">
               <Glass className="grid gap-3 md:grid-cols-[1fr_220px]">
@@ -140,6 +141,20 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                   Speichern und freigeben
                 </Button>
               </Glass>
+
+              {!locked && (
+                <Glass className="space-y-2">
+                  <textarea
+                    name="comment"
+                    placeholder="Was soll Claude ändern? z. B. „Hook direkter, mit Kundinnen-Frage starten“. Claude nimmt dabei alles, was oben steht, als Grundlage."
+                    className={areaCls}
+                  />
+                  <Button type="submit" name="intent" value="rewrite" size="sm" variant="outline">
+                    <Sparkles /> Neu schreiben lassen
+                  </Button>
+                  <p className="text-[11px] text-white/45">Dauert etwa eine halbe Minute. Danach stehen Titel, Text, Cutter-Punkte und Caption neu in den Feldern.</p>
+                </Glass>
+              )}
             </fieldset>
           </ActionForm>
 
@@ -151,19 +166,7 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
               </Link>
             </p>
           ) : (
-            <div className="grid gap-4 md:grid-cols-[1fr_auto]">
-              <ActionForm action={rewriteIdeaAction} success="Neu geschrieben" className="flex flex-col gap-2">
-                <input type="hidden" name="id" value={idea.id} />
-                <textarea
-                  name="comment"
-                  placeholder="Was soll Claude ändern? z. B. „Hook direkter, mit Kundinnen-Frage starten“"
-                  className={areaCls}
-                />
-                <Button size="sm" variant="outline" className="self-start">
-                  <Sparkles /> Neu schreiben lassen
-                </Button>
-              </ActionForm>
-              <div className="flex flex-col items-start gap-2">
+            <div className="flex flex-wrap items-center gap-4">
                 <ActionForm action={setIdeaStatus} confirm="Idee verwerfen?">
                   <input type="hidden" name="id" value={idea.id} />
                   <input type="hidden" name="status" value="verworfen" />
@@ -176,7 +179,6 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                     <Trash2 className="h-3.5 w-3.5" /> Löschen
                   </button>
                 </ActionForm>
-              </div>
             </div>
           )}
         </div>

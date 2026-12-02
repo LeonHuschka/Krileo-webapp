@@ -198,7 +198,7 @@ export default async function ContentItemPage({
 
             <details className="glass-card rounded-2xl p-4">
               <summary className="cursor-pointer text-sm font-medium">Ändern</summary>
-              <ActionForm action={saveItem} success="Gespeichert" className="mt-4 space-y-3">
+              <ActionForm key={item.updated_at} action={saveItem} success="Gespeichert" className="mt-4 space-y-3">
                 <input type="hidden" name="id" value={item.id} />
                 <div className="grid gap-3 sm:grid-cols-[1fr_200px_160px]">
                   <Field label="Titel">

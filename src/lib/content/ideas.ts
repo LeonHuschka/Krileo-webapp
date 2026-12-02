@@ -82,7 +82,7 @@ const IdeaSchema = z.object({
   request: z
     .string()
     .describe(
-      "Für die Frau, auf Deutsch, mit Namen angesprochen: ein kurzer Einleitungssatz, dann 2 bis 4 Listenpunkte, jeder in einer eigenen Zeile mit „- Am Anfang: …“ / „- Dann: …“ / „- Am Ende: …“ und den Sätzen, die sie sagt. Höchstens 90 Wörter.",
+      "Für die Frau, auf Deutsch: ein kurzer Einleitungssatz, der immer mit „<Name>, wir brauchen ein Video von dir, in dem du …“ beginnt, dann 2 bis 4 Listenpunkte, jeder in einer eigenen Zeile mit „- Am Anfang: …“ / „- Dann: …“ / „- Am Ende: …“ und den Sätzen, die sie sagt. Höchstens 90 Wörter.",
     ),
   edit_notes: z
     .array(z.string())
@@ -114,7 +114,7 @@ function nicheBlock(n: ContentNiche, members: ContentMember[], series: string | 
 
 const CRAFT = `Halte alles klein und einfach (KISS). Jede Idee hat nur zwei Texte:
 
-1. request: für die Frau, auf Deutsch, direkt mit Namen angesprochen. Beschreib kurz das Video, damit sie die Idee dahinter versteht und es drehen kann: was sie macht, womit, und was sie sagt (am Anfang der Hook, bei Bedarf ein Satz in der Mitte, am Ende). Immer so aufgebaut: ein kurzer Einleitungssatz, dann eine Liste mit 2 bis 4 Punkten, jeder Punkt in einer eigenen Zeile mit „- “ und einer kurzen Überschrift mit Doppelpunkt („- Am Anfang: …“, „- Dann: …“, „- Am Ende: …“). Kein Drehbuch, keine Kamera-Fachsprache, keine Schnitt-Hinweise.
+1. request: für die Frau, auf Deutsch, direkt mit Namen angesprochen. Beschreib kurz das Video, damit sie die Idee dahinter versteht und es drehen kann: was sie macht, womit, und was sie sagt (am Anfang der Hook, bei Bedarf ein Satz in der Mitte, am Ende). Immer so aufgebaut: ein kurzer Einleitungssatz, der immer mit „<Name>, wir brauchen ein Video von dir, in dem du …“ beginnt und sagt, worum es geht; dann eine Liste mit 2 bis 4 Punkten, jeder Punkt in einer eigenen Zeile mit „- “ und einer kurzen Überschrift mit Doppelpunkt („- Am Anfang: …“, „- Dann: …“, „- Am Ende: …“). Kein Drehbuch, keine Kamera-Fachsprache, keine Schnitt-Hinweise.
 Beispiel:
 „Tabita, wir brauchen ein Video, in dem du nochmal deinen Vitamin-C-Test machst, diesmal mit 3 Produkten, die jeder kennt: Orangensaft aus dem Tetrapak, frischer Orangensaft von Aldi und frische Paprika.
 - Am Anfang: Halte alle 3 in die Kamera und sag: „Was denkt ihr, wer gewinnt?“
@@ -131,7 +131,7 @@ Beispiel:
 
 Unser Logo (der goldene Schmetterling) muss in jedem Video im Bild sein, als Anstecker oder im Hintergrund.
 Jedes Video beginnt damit, dass sie „So Schätzele“ sagt (unsere feste Begrüßung, steht auf ihrer Erinnerungsliste). Das musst du nicht extra in den Auftrag schreiben; in den edit_notes beginnt das Video mit diesem Gruß, direkt danach der Hook.
-Der beste Hook ist oft das „Warum jetzt“: Gibt es dazu eine echte Schlagzeile, Umfrage oder Zahl, startet das Video damit. Der Cutter blendet am Anfang die Schlagzeile als Screenshot oder Schlagzeilen-Karte ein, die Frau zeigt darauf und sagt z. B. „So Schätzele, hast du das gelesen?“, dann kommt ihr Teil. Im Text für die Frau steht dann: „- Am Anfang: Zeig nach oben (dort blenden wir die Schlagzeile ein) und sag: …“. In den edit_notes ist der erste Punkt der Hook mit dem genauen Wortlaut der Schlagzeile (Deutsch, mit englischer Bedeutung) und der Quelle (Medium, URL wenn bekannt). Zahlen nur, wenn sie in der Recherche stehen.
+Der beste Hook ist oft das „Warum jetzt“: Gibt es dazu eine echte Schlagzeile, Umfrage oder Zahl, startet das Video damit. Der Cutter blendet am Anfang die Schlagzeile als Screenshot oder Schlagzeilen-Karte ein, die Frau zeigt darauf und sagt z. B. „So Schätzele, hast du das gelesen?“, dann kommt ihr Teil. Im Text für die Frau steht die Schlagzeile nicht in der Einleitung, sondern im ersten Punkt: „- Am Anfang: Zeig nach oben (dort blenden wir die Schlagzeile „…“ ein) und sag: …“. In den edit_notes ist der erste Punkt der Hook mit dem genauen Wortlaut der Schlagzeile (Deutsch, mit englischer Bedeutung) und der Quelle (Medium, URL wenn bekannt). Zahlen nur, wenn sie in der Recherche stehen.
 Im Text im Bild nie „·“ oder Gedankenstriche als Trenner, sondern Kommas.
 Wenn es ein passendes Vorbild-Video gibt, umso besser: dann kann man sich die Idee sofort vorstellen.
 Gute Reels: Hook in der ersten Sekunde, eine offene Frage bis zum Schluss, am Ende ein Satz Wissen oder Ergebnis. 20–40 Sekunden, ein Gedanke pro Reel, Ansprache du. Wähle Ideen, die eine Frau mit dem Handy im Laden in einem Rutsch filmen kann.`;

@@ -105,6 +105,8 @@ export default async function ContentItemPage({
   const formats = (fmts ?? []) as ContentFormat[];
   const uploads = (ups ?? []) as ContentUpload[];
   const member = members.find((m) => m.id === item.member_id) ?? null;
+  const co = (item.co_member_ids ?? []).map((id) => members.find((m) => m.id === id)).filter((m): m is ContentMember => !!m);
+  const names = [member, ...co].filter(Boolean).map((m) => m!.name).join(" + ");
   const insp = inspo as ContentInspo | null;
   const local = item.publish_at ? isoToLocal(item.publish_at, tz) : null;
   const files = uploads.length;
@@ -124,7 +126,7 @@ export default async function ContentItemPage({
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{item.title}</h1>
           <p className="text-sm text-white/60">
             {[
-              member ? `🎥 ${member.name}` : "Niemand dreht",
+              names ? `🎥 ${names}` : "Niemand dreht",
               item.shoot_due ? `drehen bis ${dayLong(item.shoot_due)}` : null,
               local ? `posten ${local.date.split("-").reverse().join(".")} ${local.time}` : null,
             ]
@@ -165,7 +167,7 @@ export default async function ContentItemPage({
           <div className="space-y-4">
             <Glass className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold text-white/60">Für {member?.name ?? "die Mitarbeiterin"}</h2>
+                <h2 className="text-sm font-semibold text-white/60">Für {names || "die Mitarbeiterin"}</h2>
                 {member && (
                   <a href={`/meine-videos/${item.id}?als=${member.id}`} target="_blank" rel="noreferrer" className="text-xs text-white/45 underline">
                     So sieht {member.name} es ↗
@@ -199,7 +201,7 @@ export default async function ContentItemPage({
               <summary className="cursor-pointer text-sm font-medium">Ändern</summary>
               <ActionForm action={saveItem} success="Gespeichert" className="mt-4 space-y-3">
                 <input type="hidden" name="id" value={item.id} />
-                <div className="grid gap-3 sm:grid-cols-[1fr_200px_160px]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_170px_170px_150px]">
                   <Field label="Titel">
                     <input name="title" defaultValue={item.title} className={inputCls} />
                   </Field>
@@ -214,11 +216,21 @@ export default async function ContentItemPage({
                       ))}
                     </select>
                   </Field>
+                  <Field label="Mit (Stitch)">
+                    <select name="co_member_id" defaultValue={item.co_member_ids?.[0] ?? ""} className={inputCls}>
+                      <option value="">niemand</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                   <Field label="Drehen bis">
                     <input type="date" name="shoot_due" defaultValue={item.shoot_due ?? ""} className={inputCls} />
                   </Field>
                 </div>
-                <Field label={`Für ${member?.name ?? "die Mitarbeiterin"}`}>
+                <Field label={`Für ${names || "die Mitarbeiterin"}`}>
                   <textarea name="brief" rows={6} defaultValue={item.brief ?? ""} className={inputCls} />
                 </Field>
                 {item.shots.length > 0 && (

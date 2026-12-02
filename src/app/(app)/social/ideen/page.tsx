@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { QuotedText } from "@/components/content/quoted-text";
@@ -9,8 +9,8 @@ import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { approveIdea, generateIdeas, setIdeaStatus } from "../actions";
-import { NoClient, PageHeader, PillTabs, fmtNum } from "../shared";
+import { approveIdea, createOwnIdea, generateIdeas, setIdeaStatus } from "../actions";
+import { NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
 
 export const dynamic = "force-dynamic";
 // Writing ideas (web search + script) takes a minute or two.
@@ -114,15 +114,53 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
         </div>
       </div>
 
-      {ideas.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">
-          {tab === "neu" ? "Gerade nichts zu prüfen. „Neue Ideen schreiben“ oder bis Sonntag warten." : "Hier ist noch nichts."}
-        </div>
+      {ideas.length === 0 && tab !== "neu" ? (
+        <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">Hier ist noch nichts.</div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          {tab === "neu" && (
+            <details className="glass-card group rounded-2xl border border-dashed border-white/20 p-4 open:border-solid">
+              <summary className="flex min-h-[180px] cursor-pointer list-none flex-col items-center justify-center gap-2 text-white/70 group-open:min-h-0 group-open:items-start">
+                <Plus className="h-10 w-10 group-open:hidden" />
+                <span className="text-lg font-semibold text-white">Eigene Idee</span>
+                <span className="text-center text-xs text-white/50 group-open:hidden">Nische wählen, Idee in ein paar Sätzen, Claude arbeitet sie aus</span>
+              </summary>
+              <ActionForm action={createOwnIdea} className="mt-3 space-y-3">
+                <input type="hidden" name="client_id" value={client.id} />
+                <div>
+                  <p className="mb-1.5 text-xs text-white/55">Nische (zwei wählen = Stitch, beide Frauen drehen zusammen)</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {niches.map((n) => (
+                      <label key={n.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-xs has-[:checked]:bg-white/20">
+                        <input type="checkbox" name="niche_ids" value={n.id} defaultChecked={niche?.id === n.id} className="sr-only" />
+                        <span className="h-2 w-2 rounded-full" style={{ background: brand.colors[n.slug] ?? "#C99A45" }} />
+                        {n.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <textarea
+                  name="text"
+                  rows={5}
+                  required
+                  placeholder="Deine Idee in eigenen Worten, z. B.: Tabita macht den Jod-Vitamin-C-Test mit Monster, Aldi-Saft und Paprika. Am Anfang alle 3 in die Kamera: Was denkt ihr, wer gewinnt?"
+                  className={`${inputCls} min-h-[110px] resize-y`}
+                />
+                <input name="inspo_url" placeholder="Vorbild-Link (optional, Instagram oder TikTok)" className={inputCls} />
+                <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
+                  <Sparkles /> Von Claude ausarbeiten lassen
+                </Button>
+                <p className="text-[11px] text-white/45">Dauert etwa eine halbe Minute, dann öffnet sich die fertige Idee zum Prüfen.</p>
+              </ActionForm>
+            </details>
+          )}
           {ideas.map((idea) => {
             const n = niches.find((x) => x.id === idea.niche_id);
             const m = members.find((x) => x.id === idea.member_id);
+            const who = [m, ...(idea.co_member_ids ?? []).map((id) => members.find((x) => x.id === id))]
+              .filter(Boolean)
+              .map((x) => x!.name)
+              .join(" + ");
             return (
               <article key={idea.id} className="glass-card flex flex-col gap-3 overflow-hidden rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -131,7 +169,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                     {n?.name ?? "Ohne Nische"}
                     {n && brand.series[n.slug] && <span className="text-white/50">· {brand.series[n.slug]}</span>}
                   </span>
-                  <span className="text-white/70">{m ? `dreht: ${m.name}` : "wer dreht?"}</span>
+                  <span className="text-white/70">{who ? `dreht: ${who}` : "wer dreht?"}</span>
                 </div>
 
                 {idea.inspo_url && embedUrl(idea.inspo_url) ? (
@@ -152,7 +190,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                 <h3 className="text-lg font-semibold leading-snug">{idea.title}</h3>
                 {idea.request ? (
                   <div className="rounded-xl bg-white/[0.06] px-3 py-2.5">
-                    <p className="mb-1 text-[11px] uppercase tracking-wide text-white/45">Für {m?.name ?? "die Frau"}</p>
+                    <p className="mb-1 text-[11px] uppercase tracking-wide text-white/45">Für {who || "die Frau"}</p>
                     <QuotedText text={idea.request} className="text-sm leading-relaxed text-white/90" />
                   </div>
                 ) : (

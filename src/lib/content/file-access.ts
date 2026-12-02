@@ -20,10 +20,11 @@ export async function canAccessFile(fileId: string, token: string | null): Promi
   if (!up) return false;
   const { data: item } = await db
     .from("content_items")
-    .select("client_id, member_id")
+    .select("client_id, member_id, co_member_ids")
     .eq("id", up.item_id)
-    .single<{ client_id: string; member_id: string | null }>();
+    .single<{ client_id: string; member_id: string | null; co_member_ids: string[] | null }>();
   if (!item) return false;
+  const films = (id: string) => id === item.member_id || (item.co_member_ids ?? []).includes(id);
   if (!token) {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
@@ -34,10 +35,10 @@ export async function canAccessFile(fileId: string, token: string | null): Promi
       .select("id")
       .eq("user_id", data.user.id)
       .maybeSingle<{ id: string }>();
-    return !member || member.id === item.member_id;
+    return !member || films(member.id);
   }
   const va = await clientByVaToken(token);
   if (va && va.id === item.client_id) return true;
   const m = await memberByToken(token);
-  return !!m && m.member.id === item.member_id;
+  return !!m && films(m.member.id);
 }

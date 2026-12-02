@@ -164,20 +164,9 @@ Gib nur URLs an, die du in den Suchergebnissen wirklich gesehen hast. Keine erfu
   return text.trim();
 }
 
-async function write(
-  c: ContentClient,
-  n: ContentNiche,
-  members: ContentMember[],
-  count: number,
-  notes: string,
-  occasions: string[],
-  avoid: string[],
-  comment?: string,
-  base?: ContentIdea,
-): Promise<IdeaOut[]> {
+function systemPrompt(c: ContentClient): string {
   const brand = brandOf(c);
-  const series = brand.series[n.slug];
-  const system = `Du bist Social-Media-Stratege und Drehbuchautor für Instagram-Reels eines lokalen Studios. Du schreibst Ideen, die Leute stoppen lassen, bis zum Ende halten und der Balance Oase Vertrauen bringen. Du denkst dir eigene Versionen aus; du kopierst nie fremde Videos, Texte oder Musik.
+  return `Du bist Social-Media-Stratege und Drehbuchautor für Instagram-Reels eines lokalen Studios. Du schreibst Ideen, die Leute stoppen lassen, bis zum Ende halten und der Balance Oase Vertrauen bringen. Du denkst dir eigene Versionen aus; du kopierst nie fremde Videos, Texte oder Musik.
 
 Kunde:
 ${c.research_brief?.trim() || DEFAULT_BRIEF}
@@ -194,6 +183,22 @@ ${CRAFT}
 ${LEGAL}
 
 Content-Formen zur Auswahl: ${CONTENT_TYPES.filter((t) => t.group === "Reel").map((t) => t.name).join(", ")}.`;
+}
+
+async function write(
+  c: ContentClient,
+  n: ContentNiche,
+  members: ContentMember[],
+  count: number,
+  notes: string,
+  occasions: string[],
+  avoid: string[],
+  comment?: string,
+  base?: ContentIdea,
+): Promise<IdeaOut[]> {
+  const brand = brandOf(c);
+  const series = brand.series[n.slug];
+  const system = systemPrompt(c);
 
   const user = base
     ? `Überarbeite diese Idee nach dem Kommentar der Agentur. Gib genau 1 Idee zurück.
@@ -389,4 +394,71 @@ export async function englishNotes(notes: string[]): Promise<string[]> {
   } catch {
     return notes;
   }
+}
+
+const OwnIdeaSchema = IdeaSchema.omit({ member: true }).extend({
+  members: z
+    .array(z.string())
+    .describe("Vornamen der Frauen, die drehen: eine; bei einem Stitch über mehrere Nischen je eine Frau pro Nische"),
+});
+
+/**
+ * Leon's own idea in a few words → one finished idea in the usual form.
+ * Several niches make a stitch: one video both women film together.
+ * Returns the new idea's id.
+ */
+export async function ideaFromText(
+  c: ContentClient,
+  nicheIds: string[],
+  text: string,
+  inspoUrl: string | null,
+): Promise<string> {
+  const db = contentDb();
+  const [{ data: nRows }, { data: mRows }] = await Promise.all([
+    db.from("content_niches").select("*").eq("client_id", c.id).in("id", nicheIds).order("position"),
+    db.from("content_members").select("*").eq("client_id", c.id).eq("active", true).order("position"),
+  ]);
+  const niches = (nRows ?? []) as ContentNiche[];
+  const members = (mRows ?? []) as ContentMember[];
+  if (!niches.length) throw new Error("Bitte mindestens eine Nische wählen");
+  const brand = brandOf(c);
+  const stitch = niches.length > 1;
+  const user = `Arbeite diese Idee der Agentur zu genau einer drehfertigen Reel-Idee aus. Bleib nah an der Idee, mach sie nur konkret und gut.
+${stitch ? "\nEs ist ein Stitch über mehrere Nischen: ein gemeinsames Video, in dem je eine Frau aus jeder Nische vorkommt. Der Text für die Frauen spricht beide mit Namen an, und jeder Listenpunkt sagt, wer was macht.\n" : ""}
+${niches.map((n) => nicheBlock(n, membersFor(n, members), brand.series[n.slug])).join("\n\n")}
+
+Idee der Agentur: ${text}
+${inspoUrl ? `Vorbild-Video: ${inspoUrl}` : "Kein Vorbild-Video angegeben: inspo_url null."}`;
+  const res = await client().messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    system: systemPrompt(c),
+    thinking: { type: "adaptive" },
+    output_config: { effort: "medium", format: zodOutputFormat(z.object({ idea: OwnIdeaSchema })) },
+    messages: [{ role: "user", content: user }],
+  });
+  const out = res.parsed_output?.idea;
+  if (res.stop_reason === "refusal" || !out) throw new Error("Claude hat keine Idee geliefert, bitte nochmal");
+  const pool = niches.flatMap((n) => membersFor(n, members));
+  const byName = (name: string) =>
+    pool.find((m) => m.name.toLowerCase() === name.trim().toLowerCase()) ??
+    members.find((m) => m.name.toLowerCase() === name.trim().toLowerCase());
+  const chosen = out.members.map(byName).filter((m, i, all): m is ContentMember => !!m && all.indexOf(m) === i);
+  if (!chosen.length && pool[0]) chosen.push(pool[0]);
+  const row = rowFromIdea(c, niches[0], chosen.length ? chosen : members, { ...out, member: chosen[0]?.name ?? "" });
+  const inspo = inspoUrl && embedUrl(inspoUrl) ? inspoUrl : row.inspo_url;
+  const { data, error } = await db
+    .from("content_ideas")
+    .insert({
+      ...row,
+      source: "manual",
+      member_id: chosen[0]?.id ?? row.member_id,
+      co_member_ids: chosen.slice(1).map((m) => m.id),
+      inspo_url: inspo,
+      ...(inspo !== row.inspo_url ? { inspo_platform: null, inspo_account: null, inspo_views: null } : {}),
+    })
+    .select("id")
+    .single<{ id: string }>();
+  if (error || !data) throw new Error(error?.message ?? "Speichern fehlgeschlagen");
+  return data.id;
 }

@@ -37,13 +37,15 @@ export default async function MyVideoPage({ params, searchParams }: { params: { 
   if (!tm) redirect("/");
   const { member, client, preview } = tm;
   const item = await getItem(params.id);
-  if (!item || item.member_id !== member.id) notFound();
+  if (!item || (item.member_id !== member.id && !(item.co_member_ids ?? []).includes(member.id))) notFound();
   const tz = client.timezone;
   const db = contentDb();
 
   const { data: ups } = await db.from("content_uploads").select("*").eq("item_id", item.id).eq("kind", "raw").order("created_at");
   const uploads = (ups ?? []) as ContentUpload[];
-  const open = item.status === "geplant";
+  // A stitch stays open for the other one until the editor starts cutting.
+  const stitch = (item.co_member_ids ?? []).length > 0;
+  const open = item.status === "geplant" || (stitch && item.status === "gedreht");
   const hasInspo = !!(item.inspo_url && embedUrl(item.inspo_url));
   let k = 0;
 
@@ -136,7 +138,7 @@ export default async function MyVideoPage({ params, searchParams }: { params: { 
               />
             )}
           </div>
-          {open && uploads.length > 0 && <SendToCutter token={member.token} itemId={item.id} missing={[]} />}
+          {item.status === "geplant" && uploads.length > 0 && <SendToCutter token={member.token} itemId={item.id} missing={[]} />}
         </section>
 
         <details className="rounded-3xl bg-[#2F4A3F] p-5 text-[#F7E5C5]">

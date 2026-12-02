@@ -30,7 +30,7 @@ export default async function MyVideosPage({ searchParams }: { searchParams: { a
   const { data: rows } = await db
     .from("content_items")
     .select("*")
-    .eq("member_id", member.id)
+    .or(`member_id.eq.${member.id},co_member_ids.cs.{${member.id}}`)
     .or(`status.eq.geplant,updated_at.gte.${since}`)
     .order("shoot_due", { ascending: true, nullsFirst: false });
   const items = (rows ?? []) as ContentItem[];

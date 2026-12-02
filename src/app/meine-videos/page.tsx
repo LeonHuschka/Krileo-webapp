@@ -83,7 +83,7 @@ export default async function MyVideosPage({ searchParams }: { searchParams: { a
           );
         })}
 
-        <Link href="/meine-videos/leitfaden" className="block rounded-3xl bg-[#2F4A3F] p-5 text-[#F7E5C5] shadow-sm">
+        <Link href={`/meine-videos/leitfaden${q}`} className="block rounded-3xl bg-[#2F4A3F] p-5 text-[#F7E5C5] shadow-sm">
           <p className="text-sm uppercase tracking-[0.2em] text-[#C99A45]">Leitfaden</p>
           <p className="mt-1 text-xl" style={{ fontFamily: "var(--font-head)" }}>
             So erkennt man uns: die Oase-Klammer

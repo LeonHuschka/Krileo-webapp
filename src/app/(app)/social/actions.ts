@@ -11,6 +11,7 @@ import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/pub
 import { addDays, localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
 import { englishNotes, fillIdeas, ideaFromText, rewriteIdea } from "@/lib/content/ideas";
+import { guideEmbed } from "@/lib/content/team-guide";
 import { embedUrl } from "@/components/content/reel";
 import type {
   ContentClient,
@@ -956,6 +957,20 @@ export async function setIdeaStatus(fd: FormData): Promise<ActionResult> {
     const status = str(fd, "status");
     if (!["neu", "verworfen"].includes(status)) throw new Error("Ungültiger Status");
     await contentDb().from("content_ideas").update({ status }).eq("id", str(fd, "id")).is("item_id", null);
+    refresh();
+  });
+}
+
+/** The team guide on her phone: Leon's video link and the main points. */
+export async function saveTeamGuide(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const client = await clientById(str(fd, "client_id"));
+    const url = strOrNull(fd, "team_video_url");
+    if (url && !guideEmbed(url)) throw new Error("Video: bitte einen YouTube-, Google-Drive-, Instagram- oder TikTok-Link einfügen");
+    const brand = { ...((client.brand ?? {}) as Record<string, unknown>), team_video_url: url, team_points: lines(str(fd, "team_points")) };
+    const { error } = await contentDb().from("content_clients").update({ brand }).eq("id", client.id);
+    if (error) throw new Error(error.message);
     refresh();
   });
 }

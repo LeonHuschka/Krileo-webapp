@@ -1,6 +1,11 @@
+import { Button } from "@/components/ui/button";
+import { ActionForm } from "@/components/content/action-form";
 import { brandOf } from "@/lib/content/brand";
+import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
-import { Glass, NoClient, PageHeader } from "../shared";
+import { teamGuide } from "@/lib/content/team-guide";
+import { saveTeamGuide } from "../actions";
+import { Glass, NoClient, PageHeader, inputCls } from "../shared";
 import { LeitfadenTabs } from "./tabs";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +22,49 @@ export default async function LeitfadenPage() {
     );
   }
   const brand = brandOf(client);
+  const guide = teamGuide(client);
+  const { data: first } = await contentDb()
+    .from("content_members")
+    .select("id")
+    .eq("client_id", client.id)
+    .eq("active", true)
+    .order("position")
+    .limit(1)
+    .maybeSingle<{ id: string }>();
   return (
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader title="Leitfaden" subtitle={brand.summary} />
       <LeitfadenTabs current="marke" />
+
+      <Glass className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Leitfaden auf dem Handy der Mädels</h2>
+          {first && (
+            <a href={`/meine-videos/leitfaden?als=${first.id}`} target="_blank" rel="noreferrer" className="text-xs text-white/50 underline">
+              So sehen sie es ↗
+            </a>
+          )}
+        </div>
+        <ActionForm key={JSON.stringify(guide)} action={saveTeamGuide} success="Gespeichert" className="grid gap-3 md:grid-cols-2">
+          <input type="hidden" name="client_id" value={client.id} />
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-white/55">Dein Video (Link: YouTube, Google Drive, Instagram oder TikTok)</span>
+            <input name="team_video_url" defaultValue={guide.videoUrl ?? ""} placeholder="z. B. YouTube-Link (nicht gelistet) oder Google-Drive-Link" className={inputCls} />
+            <span className="block text-[11px] text-white/40">
+              Google Drive: Freigabe auf „Jeder mit dem Link“ stellen. Ohne Link sehen die Mädels „Video kommt bald“.
+            </span>
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-white/55">Daran erkennt man uns (ein Punkt pro Zeile)</span>
+            <textarea name="team_points" rows={5} defaultValue={guide.points.join("\n")} className={inputCls} />
+          </label>
+          <div>
+            <Button type="submit" size="sm">
+              Speichern
+            </Button>
+          </div>
+        </ActionForm>
+      </Glass>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid gap-3 md:grid-cols-2">

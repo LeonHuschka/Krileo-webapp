@@ -10,7 +10,7 @@ import { autofill, itemFromFormat } from "@/lib/content/planning";
 import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
 import { addDays, localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
-import { fillIdeas, rewriteIdea, translateEditPlan } from "@/lib/content/ideas";
+import { englishNotes, fillIdeas, rewriteIdea } from "@/lib/content/ideas";
 import { embedUrl } from "@/components/content/reel";
 import type {
   ContentClient,
@@ -22,7 +22,6 @@ import type {
   ContentMember,
   NicheAnchor,
   NicheFrame,
-  EditPlan,
 } from "@/lib/content/types";
 
 export type ActionResult = { error?: string };
@@ -292,14 +291,11 @@ export async function saveItem(fd: FormData): Promise<ActionResult> {
       }
     }
 
-    if (has("has_plan")) patch.edit_plan = editPlanFromForm(fd);
-    // The editors only speak English: translate the plan and the edit notes.
-    if (str(fd, "intent") === "translate") {
-      const plan = patch.edit_plan !== undefined ? patch.edit_plan : item.edit_plan;
-      const notes = item.edit_notes ?? [];
-      const t = await translateEditPlan(plan, notes.map((n) => n.text));
-      patch.edit_plan = t.plan;
-      if (t.notes.length === notes.length) patch.edit_notes = notes.map((n, i) => ({ ...n, text: t.notes[i] }));
+    // Edit notes for the editor, one per line; German lines are put into English.
+    if (has("edit_notes")) {
+      const texts = await englishNotes(lines(str(fd, "edit_notes")));
+      const old = item.edit_notes ?? [];
+      patch.edit_notes = texts.map((text) => ({ text, done: old.find((n) => n.text === text)?.done ?? false }));
     }
     if (has("inspo_url")) {
       const inspo = strOrNull(fd, "inspo_url");
@@ -825,27 +821,6 @@ export async function generateIdeas(fd: FormData): Promise<ActionResult> {
   });
 }
 
-/** The edit plan rows of EditPlanFields; null when everything is empty. */
-function editPlanFromForm(fd: FormData): EditPlan | null {
-  const beats = [];
-  for (let i = 0; i < 20; i++) {
-    const clip = str(fd, `ep_${i}_clip`);
-    const text = strOrNull(fd, `ep_${i}_text`);
-    if (!clip && !text) continue;
-    beats.push({ at: str(fd, `ep_${i}_at`), clip, text, text_en: strOrNull(fd, `ep_${i}_text_en`) });
-  }
-  const length = Number(str(fd, "ep_length"));
-  const plan: EditPlan = {
-    story: str(fd, "ep_story"),
-    beats,
-    music: str(fd, "ep_music"),
-    ending: str(fd, "ep_ending"),
-    length: Number.isFinite(length) && length > 0 ? Math.round(length) : null,
-    notes: lines(str(fd, "ep_notes")),
-  };
-  return plan.story || beats.length || plan.music || plan.ending || plan.notes.length ? plan : null;
-}
-
 /** First day from tomorrow on which this member has nothing to shoot yet. */
 async function nextFreeShootDay(client: ContentClient, memberId: string): Promise<string> {
   const start = addDays(todayIn(client.timezone), 1);
@@ -878,7 +853,6 @@ async function approve(idea: ContentIdea, shootDue: string | null): Promise<stri
   const brief = idea.request || idea.reward || idea.hook || null;
   // What makes it interesting is the editor's job; the brand checklist is shown with every job anyway.
   const notes = [
-    ...(!idea.edit_plan && idea.hook ? [`Text-Hook: „${idea.hook}“`] : []),
     ...idea.cutter_notes,
     ...legacy
       .filter((s) => s.who !== "member")
@@ -896,7 +870,6 @@ async function approve(idea: ContentIdea, shootDue: string | null): Promise<stri
       brief,
       shots: legacy.filter((s) => s.who === "member").map((s) => s.what),
       shot_plan: legacy.length ? legacy : null,
-      edit_plan: idea.edit_plan,
       shoot_due: due,
       publish_at: localToIso(publishDay, client.reel_time, client.timezone),
       status: "geplant",
@@ -927,21 +900,13 @@ export async function saveIdea(fd: FormData): Promise<ActionResult> {
     if (inspo && !embedUrl(inspo)) throw new Error("Inspo: bitte einen Instagram-Reel- oder TikTok-Video-Link einfügen");
     const request = strOrNull(fd, "request")?.replace(/\r\n/g, "\n") ?? null;
     if (!request) throw new Error("Bitte den Auftrag ausfüllen: was soll sie aufnehmen?");
-    let plan = editPlanFromForm(fd);
-    if (str(fd, "intent") === "translate") plan = (await translateEditPlan(plan, [])).plan;
-    const hook = plan?.beats[0]?.text ?? idea.hook;
     const patch = {
       title: str(fd, "title") || idea.title,
       member_id: strOrNull(fd, "member_id"),
       request,
-      edit_plan: plan,
-      hook,
-      hooks: hook ? [hook, ...idea.hooks.filter((h) => h !== hook)].slice(0, 4) : idea.hooks,
-      props: lines(str(fd, "props")),
+      cutter_notes: await englishNotes(lines(str(fd, "cutter_notes"))),
       caption: strOrNull(fd, "caption"),
-      legal: strOrNull(fd, "legal"),
       inspo_url: inspo,
-      inspo_why: strOrNull(fd, "inspo_why"),
       ...(inspo !== idea.inspo_url ? { inspo_account: null, inspo_views: null, inspo_platform: null } : {}),
     };
     const { error } = await contentDb().from("content_ideas").update(patch).eq("id", idea.id);

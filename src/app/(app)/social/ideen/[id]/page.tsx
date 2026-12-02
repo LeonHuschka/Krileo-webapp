@@ -8,7 +8,7 @@ import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/lib/content/types";
 import { rewriteIdeaAction, saveIdea, setIdeaStatus } from "../../actions";
-import { EditPlanFields, Glass, fmtNum, inputCls } from "../../shared";
+import { Glass, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -68,12 +68,6 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
           {idea.why_now && (
             <p className="rounded-lg bg-violet-500/15 px-3 py-2 text-sm text-violet-100">Warum jetzt: {idea.why_now}</p>
           )}
-          <Glass className="space-y-1 text-xs text-white/70">
-            <p className="font-semibold text-white/85">{brand.name} (macht die Cutterin automatisch mit)</p>
-            {brand.checklist.map((c) => (
-              <p key={c}>✓ {c}</p>
-            ))}
-          </Glass>
         </div>
 
         <div className="space-y-4">
@@ -98,57 +92,36 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                 </label>
               </Glass>
 
-              <Glass className="space-y-3">
+              <Glass className="space-y-4">
                 <label className="block">
-                  <span className="mb-1 block text-sm font-semibold">Auftrag an die Frau</span>
-                  <span className="mb-2 block text-xs text-white/50">
-                    1–2 Sätze: was sie aufnimmt, womit, und was sie ganz am Anfang macht und sagt. Genau so steht es auf ihrem Handy.
-                  </span>
+                  <span className="mb-1 block text-sm font-semibold">Für die Frau</span>
+                  <span className="mb-2 block text-xs text-white/50">Kurz, was sie dreht und sagt. Genau so steht es auf ihrem Handy.</span>
                   <textarea
                     name="request"
-                    rows={4}
+                    rows={7}
                     required
                     defaultValue={idea.request ?? ""}
-                    placeholder="Wir brauchen ein Video von dir, wie du … Halte am Anfang … in die Kamera und frag: „…?“"
                     className={`${areaCls} text-base leading-relaxed`}
                   />
                 </label>
                 <label className="block">
-                  <span className={labelCls}>Du brauchst (nur was nicht schon im Auftrag steht, eine Zeile pro Sache)</span>
-                  <textarea name="props" rows={2} defaultValue={idea.props.join("\n")} className={areaCls} />
+                  <span className="mb-1 block text-sm font-semibold">Für den Cutter</span>
+                  <span className="mb-2 block text-xs text-white/50">
+                    Ein Punkt pro Zeile. Deutsch geht auch, wird beim Speichern automatisch ins Englische übersetzt.
+                  </span>
+                  <textarea name="cutter_notes" rows={5} defaultValue={idea.cutter_notes.join("\n")} className={areaCls} />
                 </label>
               </Glass>
 
-              <Glass className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold">Schnittplan für die Cutterin (Englisch)</h2>
-                  <p className="text-xs text-white/50">
-                    Hier wird es spannend: erster Clip als Hook, welcher Text wann ins Bild kommt, Musik, Ende. Du kannst auf Deutsch
-                    schreiben und „Speichern und übersetzen“ drücken; der Text im Bild bleibt deutsch.
-                  </p>
-                </div>
-                <EditPlanFields plan={idea.edit_plan} />
-              </Glass>
-
-              <Glass className="grid gap-3 md:grid-cols-2">
+              <Glass className="grid gap-3 md:grid-cols-[1fr_280px]">
                 <label>
                   <span className={labelCls}>Caption</span>
                   <textarea name="caption" defaultValue={idea.caption ?? ""} className={`${areaCls} min-h-[110px]`} />
                 </label>
-                <div className="space-y-3">
-                  <label className="block">
-                    <span className={labelCls}>Pflichthinweis</span>
-                    <textarea name="legal" defaultValue={idea.legal ?? n?.legal ?? ""} className={areaCls} />
-                  </label>
-                  <label className="block">
-                    <span className={labelCls}>Vorbild (Instagram- oder TikTok-Link)</span>
-                    <input name="inspo_url" defaultValue={idea.inspo_url ?? ""} className={inputCls} />
-                  </label>
-                  <label className="block">
-                    <span className={labelCls}>Was wir uns abschauen</span>
-                    <input name="inspo_why" defaultValue={idea.inspo_why ?? ""} className={inputCls} />
-                  </label>
-                </div>
+                <label>
+                  <span className={labelCls}>Vorbild (Instagram- oder TikTok-Link)</span>
+                  <input name="inspo_url" defaultValue={idea.inspo_url ?? ""} className={inputCls} />
+                </label>
               </Glass>
 
               <Glass className="flex flex-wrap items-end gap-3">
@@ -158,9 +131,6 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                 </label>
                 <Button type="submit" name="intent" value="save" variant="outline">
                   Speichern
-                </Button>
-                <Button type="submit" name="intent" value="translate" variant="outline">
-                  Speichern und übersetzen
                 </Button>
                 <Button type="submit" name="intent" value="approve" className="bg-emerald-600 text-white hover:bg-emerald-500">
                   Speichern und freigeben

@@ -7,7 +7,7 @@ import { UploadButton } from "@/components/content/upload-button";
 import { contentDb, getItem } from "@/lib/content/db";
 import { currentTeamMember } from "@/lib/content/team-auth";
 import { dayLong, relativeDay } from "@/lib/content/time";
-import type { ContentIdea, ContentUpload } from "@/lib/content/types";
+import type { ContentUpload } from "@/lib/content/types";
 import { SendToCutter } from "./send-button";
 
 const FILM_RULES = [
@@ -40,14 +40,8 @@ export default async function MyVideoPage({ params }: { params: { id: string } }
   const tz = client.timezone;
   const db = contentDb();
 
-  const [{ data: ups }, { data: ideaRow }] = await Promise.all([
-    db.from("content_uploads").select("*").eq("item_id", item.id).eq("kind", "raw").order("created_at"),
-    item.idea_id
-      ? db.from("content_ideas").select("props").eq("id", item.idea_id).maybeSingle<Pick<ContentIdea, "props">>()
-      : Promise.resolve({ data: null }),
-  ]);
+  const { data: ups } = await db.from("content_uploads").select("*").eq("item_id", item.id).eq("kind", "raw").order("created_at");
   const uploads = (ups ?? []) as ContentUpload[];
-  const props = (ideaRow as Pick<ContentIdea, "props"> | null)?.props ?? [];
   const open = item.status === "geplant";
   const hasInspo = !!(item.inspo_url && embedUrl(item.inspo_url));
   let k = 0;
@@ -80,7 +74,7 @@ export default async function MyVideoPage({ params }: { params: { id: string } }
 
         {(item.brief || item.shots.length > 0) && (
           <section className="space-y-3">
-            <Step n={++k}>Das brauchen wir von dir</Step>
+            <Step n={++k}>Darum geht’s</Step>
             <div className="space-y-4 rounded-3xl bg-white p-5 shadow-sm">
               {item.brief && <QuotedText text={item.brief} className="text-xl leading-relaxed" />}
               {item.shots.length > 0 && (
@@ -94,11 +88,6 @@ export default async function MyVideoPage({ params }: { params: { id: string } }
                     </li>
                   ))}
                 </ol>
-              )}
-              {props.length > 0 && (
-                <p className="border-t border-[#2F4A3F]/10 pt-3 text-base opacity-75">
-                  <strong>Du brauchst:</strong> {props.join(", ")}
-                </p>
               )}
             </div>
             <p className="text-base opacity-60">Mehr musst du nicht machen. Texte, Musik und Schnitt macht die Cutterin.</p>

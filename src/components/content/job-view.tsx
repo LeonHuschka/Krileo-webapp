@@ -1,10 +1,10 @@
 import { AssetGallery, DownloadAll, DropZone } from "@/components/content/asset-panel";
 import { EditNotes } from "@/components/content/edit-notes";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
-import { EDITOR_CHECKLIST_EN, brandOf } from "@/lib/content/brand";
+import { EDITOR_CHECKLIST_EN } from "@/lib/content/brand";
 import { QuotedText } from "@/components/content/quoted-text";
 import { isoToLocal } from "@/lib/content/time";
-import type { ContentClient, ContentInspo, ContentItem, ContentMember, ContentUpload, EditPlan } from "@/lib/content/types";
+import type { ContentClient, ContentInspo, ContentItem, ContentMember, ContentUpload } from "@/lib/content/types";
 import { STATUS_LABEL } from "@/lib/content/types";
 
 type Lang = "de" | "en";
@@ -31,12 +31,8 @@ function Chip({ className, children }: { className?: string; children: React.Rea
   return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs ${className ?? "border-white/15 bg-white/5 text-white/80"}`}>{children}</span>;
 }
 
-/**
- * What the team member was asked to film: the short request (her exact
- * words), older jobs also their shot list. Then what she needs.
- */
-export function JobRequest({ item, props = [], lang }: { item: ContentItem; props?: string[]; lang: Lang }) {
-  const de = lang === "de";
+/** What the team member was asked to film (older jobs also their shot list). */
+export function JobRequest({ item }: { item: ContentItem }) {
   return (
     <div className="space-y-2">
       {item.brief && <QuotedText text={item.brief} className="text-base leading-relaxed text-white/90" />}
@@ -47,85 +43,6 @@ export function JobRequest({ item, props = [], lang }: { item: ContentItem; prop
           ))}
         </ol>
       )}
-      {props.length > 0 && (
-        <p className="text-sm text-white/55">
-          {de ? "Braucht" : "Needs"}: {props.join(", ")}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * The editor's plan: the cut beat by beat (beat 1 = hook) with the German
- * on-screen text and its English meaning, then music, ending, length, notes.
- */
-export function EditPlanView({ plan, lang }: { plan: EditPlan; lang: Lang }) {
-  const de = lang === "de";
-  const rows: [string, React.ReactNode][] = [
-    [de ? "Musik" : "Music", plan.music],
-    [de ? "Ende" : "Ending", plan.ending],
-    [de ? "Länge" : "Length", plan.length ? `${plan.length} s` : null],
-  ];
-  return (
-    <div className="space-y-3">
-      {plan.story && <p className="text-sm leading-relaxed text-white/85">{plan.story}</p>}
-      {plan.beats.length > 0 && (
-        <ol className="space-y-1.5">
-          {plan.beats.map((b, i) => (
-            <li key={i} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5">
-              <div className="space-y-1 text-xs text-white/55">
-                <span className="block font-mono">{b.at || `#${i + 1}`}</span>
-                {i === 0 && (
-                  <span className="inline-block rounded-full bg-amber-400/90 px-1.5 py-0.5 text-[10px] font-semibold text-black">HOOK</span>
-                )}
-              </div>
-              <div className="min-w-0 space-y-1.5 text-sm">
-                {b.clip && <p className="text-white/90">{b.clip}</p>}
-                {b.text && (
-                  <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="rounded-md bg-[#2F4A3F] px-2 py-0.5 text-[#F7E5C5]">{b.text}</span>
-                    {b.text_en && <span className="text-xs text-white/50">= {b.text_en}</span>}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-      <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
-        {rows
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-white/50">{k}</dt>
-              <dd className="text-white/85">{v}</dd>
-            </div>
-          ))}
-      </dl>
-      {plan.notes.length > 0 && (
-        <ul className="list-disc space-y-0.5 pl-5 text-sm text-white/75">
-          {plan.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** Every job, for the editor: the brand kit in their language. */
-export function BrandChecklist({ client, lang }: { client: ContentClient; lang: Lang }) {
-  const brand = brandOf(client);
-  const items = lang === "en" ? EDITOR_CHECKLIST_EN : brand.checklist;
-  return (
-    <div className="space-y-1 text-xs text-white/60">
-      <p className="font-medium text-white/75">{lang === "en" ? "Every reel (brand kit)" : `Immer dabei (${brand.name})`}</p>
-      <ul className="list-disc space-y-0.5 pl-4">
-        {items.map((c) => (
-          <li key={c}>{c}</li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -269,7 +186,6 @@ export function JobView({
     return `${date.slice(8)}.${date.slice(5, 7)}. ${time}`;
   };
   const de = lang === "de";
-  const plan = item.edit_plan;
 
   return (
     <div className="space-y-4">
@@ -278,7 +194,6 @@ export function JobView({
         <div className="flex flex-wrap gap-1.5">
           <Chip className={TINT[item.status]}>{de ? STATUS_LABEL[item.status] : STATUS_EN[item.status]}</Chip>
           <Chip>{item.kind === "story" ? "Story" : "Reel"}</Chip>
-          {item.area && <Chip>{item.area}</Chip>}
           {member && <Chip>🎥 {member.name}</Chip>}
           {item.publish_at && (
             <Chip>
@@ -294,32 +209,31 @@ export function JobView({
       </section>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="space-y-4">
-          <section className="glass-card space-y-3 rounded-3xl p-5">
-            <h2 className="font-semibold">{de ? "Schnittplan" : "Edit plan"}</h2>
-            {plan ? <EditPlanView plan={plan} lang={lang} /> : <JobRequest item={item} lang={lang} />}
-            {plan && item.brief && (
-              <details className="text-xs text-white/50">
-                <summary className="cursor-pointer">
-                  {de ? `Auftrag an ${member?.name ?? "die Frau"}` : `What ${member?.name ?? "she"} was asked to film (German)`}
-                </summary>
-                <QuotedText text={item.brief} className="mt-1 text-sm text-white/70" />
-              </details>
-            )}
-          </section>
-
-          <section className="glass-card grid gap-4 rounded-3xl p-5 md:grid-cols-2">
-            <EditNotes token={token} itemId={item.id} initial={item.edit_notes ?? []} lang={lang} />
-            <BrandChecklist client={client} lang={lang} />
-          </section>
-
+        <section className="glass-card space-y-4 rounded-3xl p-5">
+          <EditNotes token={token} itemId={item.id} initial={item.edit_notes ?? []} lang={lang} />
           {item.caption && (
-            <section className="glass-card space-y-1 rounded-3xl p-5">
-              <h2 className="text-sm font-semibold">{de ? "Caption" : "Caption (German, posted automatically)"}</h2>
-              <p className="whitespace-pre-line text-sm text-white/75">{item.caption}</p>
-            </section>
+            <div className="space-y-1 border-t border-white/10 pt-3">
+              <p className="text-xs font-medium text-white/55">{de ? "Caption" : "Caption (German, posted automatically)"}</p>
+              <p className="whitespace-pre-line text-sm text-white/70">{item.caption}</p>
+            </div>
           )}
-        </div>
+          <details className="border-t border-white/10 pt-3 text-xs text-white/55">
+            <summary className="cursor-pointer">{de ? "Immer dabei (Oase-Klammer)" : "Every reel (brand kit)"}</summary>
+            <ul className="mt-2 list-disc space-y-0.5 pl-4">
+              {EDITOR_CHECKLIST_EN.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </details>
+          {item.brief && (
+            <details className="text-xs text-white/55">
+              <summary className="cursor-pointer">
+                {de ? `Auftrag an ${member?.name ?? "die Frau"}` : `What ${member?.name ?? "she"} was asked to film (German)`}
+              </summary>
+              <QuotedText text={item.brief} className="mt-1 text-sm text-white/70" />
+            </details>
+          )}
+        </section>
         <div className="lg:sticky lg:top-4">
           <p className="mb-1 text-xs text-white/50">{de ? "Vorbild" : "Inspo video"}</p>
           <InspoPanel url={item.inspo_url ?? inspo?.url ?? null} thumb={inspo?.thumb_data ?? inspo?.thumbnail_url ?? null} lang={lang} height={540} />

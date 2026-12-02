@@ -61,7 +61,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
         title="Ideen"
-        subtitle="Claude schreibt jeden Sonntag neue Reel-Ideen pro Nische: Vorbild-Video plus ein Auftrag in 1–2 Sätzen. Du prüfst, änderst und gibst frei; dann landet der Auftrag bei der Frau."
+        subtitle="Claude schreibt jeden Sonntag neue Reel-Ideen pro Nische: Vorbild-Video plus kurze Beschreibung. Du prüfst und gibst frei; dann landet sie bei der Frau."
       >
         <ActionForm action={generateIdeas} success="Neue Ideen sind da">
           <input type="hidden" name="client_id" value={client.id} />
@@ -152,7 +152,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                 <h3 className="text-lg font-semibold leading-snug">{idea.title}</h3>
                 {idea.request ? (
                   <div className="rounded-xl bg-white/[0.06] px-3 py-2.5">
-                    <p className="mb-1 text-[11px] uppercase tracking-wide text-white/45">Auftrag an {m?.name ?? "die Frau"}</p>
+                    <p className="mb-1 text-[11px] uppercase tracking-wide text-white/45">Für {m?.name ?? "die Frau"}</p>
                     <QuotedText text={idea.request} className="text-sm leading-relaxed text-white/90" />
                   </div>
                 ) : (
@@ -161,10 +161,6 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                 {idea.why_now && (
                   <p className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-xs text-violet-100">Warum jetzt: {idea.why_now}</p>
                 )}
-                <p className="text-xs text-white/55">
-                  {idea.format ?? "Reel"}
-                  {idea.hook ? ` · Text-Hook: „${idea.hook}“` : ""}
-                </p>
 
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
                   {tab === "neu" && (

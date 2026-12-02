@@ -62,6 +62,16 @@ export const OASE_KLAMMER: BrandKit = {
   ],
 };
 
+/** The brand kit as the (English-speaking) editors need it, on every job. */
+export const EDITOR_CHECKLIST_EN = [
+  "Hook text in the first second: Marcellus font, honey cream #F7E5C5 on a wall-green band #2F4A3F with a thin gold line #C99A45, upper third",
+  "Name and niche label at her first appearance, two lines (e.g. “Anita” / “Head Spa”)",
+  "Warm colour filter, never cool or clinical",
+  "German subtitles for everything she says, same style",
+  "Endcard: golden butterfly in a ring on wall green, 1.5 s, with the singing-bowl sound",
+  "No AI images or AI people, no decorative dots or dashes",
+];
+
 export function brandOf(client: Pick<ContentClient, "brand">): BrandKit {
   const b = client.brand as Partial<BrandKit> | null;
   return b && Array.isArray(b.rules) && b.rules.length ? { ...OASE_KLAMMER, ...b } as BrandKit : OASE_KLAMMER;

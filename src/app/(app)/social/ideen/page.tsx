@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Check, RotateCcw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
+import { QuotedText } from "@/components/content/quoted-text";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
@@ -60,7 +61,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
         title="Ideen"
-        subtitle="Claude schreibt jeden Sonntag neue Reel-Ideen pro Nische, mit Vorbild-Video und Shot-Liste. Du prüfst, änderst und gibst frei; dann landet der Drehauftrag bei der Frau."
+        subtitle="Claude schreibt jeden Sonntag neue Reel-Ideen pro Nische: Vorbild-Video plus ein Auftrag in 1–2 Sätzen. Du prüfst, änderst und gibst frei; dann landet der Auftrag bei der Frau."
       >
         <ActionForm action={generateIdeas} success="Neue Ideen sind da">
           <input type="hidden" name="client_id" value={client.id} />
@@ -122,8 +123,6 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           {ideas.map((idea) => {
             const n = niches.find((x) => x.id === idea.niche_id);
             const m = members.find((x) => x.id === idea.member_id);
-            const secs = idea.shots.reduce((a, s) => a + (s.seconds ?? 0), 0);
-            const filmed = idea.shots.filter((s) => s.who === "member").length;
             return (
               <article key={idea.id} className="glass-card flex flex-col gap-3 overflow-hidden rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -150,22 +149,21 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                   </p>
                 )}
 
-                <div>
-                  <h3 className="text-lg font-semibold leading-snug">{idea.title}</h3>
-                  {idea.hook && <p className="mt-1 text-sm text-white/85">„{idea.hook}“</p>}
-                </div>
-                {idea.twists.length > 0 && (
-                  <ul className="space-y-0.5 text-sm text-white/80">
-                    {idea.twists.map((t) => (
-                      <li key={t}>✦ {t}</li>
-                    ))}
-                  </ul>
+                <h3 className="text-lg font-semibold leading-snug">{idea.title}</h3>
+                {idea.request ? (
+                  <div className="rounded-xl bg-white/[0.06] px-3 py-2.5">
+                    <p className="mb-1 text-[11px] uppercase tracking-wide text-white/45">Auftrag an {m?.name ?? "die Frau"}</p>
+                    <QuotedText text={idea.request} className="text-sm leading-relaxed text-white/90" />
+                  </div>
+                ) : (
+                  <p className="text-xs text-amber-300">Noch kein Auftrag formuliert. Öffnen und 1–2 Sätze schreiben.</p>
                 )}
                 {idea.why_now && (
                   <p className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-xs text-violet-100">Warum jetzt: {idea.why_now}</p>
                 )}
                 <p className="text-xs text-white/55">
-                  {idea.format ?? "Reel"} · {filmed} Schritte{secs ? ` · ca. ${secs} Sek.` : ""}
+                  {idea.format ?? "Reel"}
+                  {idea.hook ? ` · Text-Hook: „${idea.hook}“` : ""}
                 </p>
 
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
@@ -173,7 +171,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                     <>
                       <ActionForm action={approveIdea} success="Freigegeben">
                         <input type="hidden" name="id" value={idea.id} />
-                        <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-500" disabled={!idea.member_id}>
+                        <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-500" disabled={!idea.member_id || !idea.request}>
                           <Check /> Freigeben
                         </Button>
                       </ActionForm>

@@ -9,15 +9,16 @@ import { CONTENT_TYPES } from "@/lib/content/content-types";
 import { contentDb } from "@/lib/content/db";
 import { DEFAULT_BRIEF } from "@/lib/content/research-ai";
 import { addDays, todayIn } from "@/lib/content/time";
-import type { ContentClient, ContentIdea, ContentMember, ContentNiche, Shot } from "@/lib/content/types";
+import type { ContentClient, ContentIdea, ContentMember, ContentNiche, EditPlan } from "@/lib/content/types";
 
 /**
  * Curates video ideas per niche, fully automatic:
  *  1. Claude searches the web: current occasions and headlines, and real
  *     viral TikTok / Instagram videos that fit the niche (the inspo).
- *  2. Claude writes finished ideas from that, kept deliberately short:
- *     the team member watches the inspo and copies it with 2–3 changes
- *     ("twists"), in at most 5 one-line shots; no script to learn.
+ *  2. Claude writes finished ideas from that. The team member only gets a
+ *     short request (1–2 sentences: what to film, with what, how it starts);
+ *     making it interesting is the editor's job: a detailed edit plan in
+ *     English (hook clip, on-screen text and timing, music, ending).
  * The agency reviews, edits and approves them on /social/ideen.
  */
 const MODEL = "claude-opus-5-5";
@@ -65,12 +66,24 @@ function occasionsAhead(today: string, days = 35): string[] {
 
 // ── Output schema ─────────────────────────────────────────────────────
 
-const ShotSchema = z.object({
-  who: z.enum(["member", "cutter", "archiv"]).describe("member = die Frau filmt es selbst; cutter = macht die Cutterin (Text, Grafik, Endkarte); archiv = vorhandenes Material"),
-  what: z.string().describe("Genau, was sie tut und was im Bild zu sehen ist: was sie in die Hand nimmt, was passiert, wie nah. 1 kurzer Satz, höchstens 15 Wörter, einfache Sprache. Beispiel: „Tetrapak, Orange und Paprika nebeneinander in die Kamera halten“"),
-  say: z.string().nullable().describe("Ein kurzer Satz, den sie dabei sagt (höchstens 8 Wörter, darf sie in eigenen Worten sagen), z. B. „Rate mal: Wo ist am meisten Vitamin C drin?“. null, wenn sie nichts sagt"),
-  text: z.string().nullable().describe("Text im Bild für die Cutterin, höchstens 6 Wörter; null wenn keiner"),
-  seconds: z.number().int().nullable().describe("Ungefähre Länge in Sekunden"),
+const BeatSchema = z.object({
+  at: z.string().describe("Time range in the final video, e.g. \"0–2s\""),
+  clip: z.string().describe("In English: which part of her footage is shown (or a graphic), concrete enough that the editor finds it in the raw videos"),
+  text: z.string().nullable().describe("On-screen text exactly as it goes on the video, in German, max. 8 words; null if none"),
+  text_en: z.string().nullable().describe("English meaning of the on-screen text, for the editor; null if no text"),
+});
+
+const EditPlanSchema = z.object({
+  story: z.string().describe("In English, 1–2 sentences: what the video shows and how it unfolds (the editor does not speak German)"),
+  beats: z
+    .array(BeatSchema)
+    .describe(
+      "The cut in order, 4–8 beats. Beat 1 is the hook: the strongest moment first (e.g. a teaser of the result) with the hook text. The last beat before the endcard is the payoff.",
+    ),
+  music: z.string().describe("In English: mood and tempo of the music, or original sound only; when to lower it under her voice"),
+  ending: z.string().describe("In English: how it ends (payoff text, then the brand endcard)"),
+  length: z.number().int().describe("Target length in seconds, 15–40"),
+  notes: z.array(z.string()).describe("In English, max. 4: anything else the editor must know (pace, zooms, what to cut out, subtitles)"),
 });
 
 const IdeaSchema = z.object({
@@ -78,19 +91,18 @@ const IdeaSchema = z.object({
   member: z.string().describe("Vorname der Frau, die dreht (eine aus der Liste)"),
   format: z.string().describe("Content-Form, eine aus der Liste"),
   why_now: z.string().describe("1 kurzer Satz: warum dieses Thema gerade jetzt passt (Anlass, Saison, Schlagzeile, Trend)"),
-  inspo_url: z.string().nullable().describe("URL eines echten, öffentlichen TikTok- oder Instagram-Videos aus der Recherche, das man fast 1:1 nachdrehen kann; null wenn keins passt"),
+  inspo_url: z.string().nullable().describe("URL eines echten, öffentlichen TikTok- oder Instagram-Videos aus der Recherche, das man mit dem Handy im Laden nachdrehen kann; null wenn keins passt"),
   inspo_platform: z.enum(["tiktok", "instagram"]).nullable(),
   inspo_account: z.string().nullable(),
   inspo_views: z.number().int().nullable().describe("Aufrufe des Vorbilds, nur wenn in der Recherche sichtbar"),
   inspo_why: z.string().nullable().describe("1 kurzer Satz: was wir uns von dem Vorbild abschauen"),
-  twists: z.array(z.string()).describe("2 bis 3 Punkte, je höchstens 10 Wörter: was die Frau anders macht als im Vorbild-Video. Ohne Vorbild: die 2–3 wichtigsten Regieanweisungen."),
-  hooks: z.array(z.string()).describe("Genau 3 Hook-Varianten für die ersten 2 Sekunden, je höchstens 10 Wörter"),
-  tension: z.string().describe("1 kurzer Satz: wie die Spannung über die Mitte gehalten wird"),
-  reward: z.string().describe("1 kurzer Satz (höchstens 15 Wörter): was die Zuschauerin am Ende mitnimmt. Steht bei der Frau als „Darum geht’s“."),
-  bridge: z.string().describe("1 kurzer Satz zur Balance Oase, ohne Heilversprechen"),
-  shots: z.array(ShotSchema).describe("3 bis 5 Schritte, die die Frau der Reihe nach filmt (who=member), plus bei Bedarf Shots der Cutterin. Gesamtlänge 20–40 Sekunden. Schritt 1 ist der Hook: eine sichtbare Handlung, die in den ersten 2 Sekunden neugierig macht (etwas in die Kamera halten, eine Farbe, die umschlägt, eine überraschende Frage). Der letzte Schritt ist der Abschluss."),
-  props: z.array(z.string()).describe("Was sie zum Dreh braucht, höchstens 4 kurze Punkte"),
-  cutter_notes: z.array(z.string()).describe("Höchstens 3 kurze Hinweise für den Schnitt. Der erste sagt, was als Hook ganz vorne steht (z. B. ein Teaser des Höhepunkts). Dazu Zähler, Tempo oder Länge."),
+  request: z
+    .string()
+    .describe(
+      "Der Drehauftrag an die Frau: 1–2 kurze Sätze in Du-Form, höchstens 45 Wörter. Sagt konkret, was sie filmt, womit, und was sie ganz am Anfang macht und sagt (der Hook, ein kurzer Satz in Anführungszeichen). Kein Drehbuch, keine Schritte.",
+    ),
+  props: z.array(z.string()).describe("Was sie besorgen oder bereitlegen muss und im Auftrag noch nicht steht, höchstens 3 ganz kurze Punkte; leer, wenn nichts fehlt"),
+  edit_plan: EditPlanSchema.describe("Der Schnittplan für die Cutterin, auf Englisch. Er macht aus ihrem Material ein spannendes Reel."),
   caption: z.string().describe("Instagram-Caption auf Deutsch, du-Form, 2–4 kurze Sätze plus 3–5 Hashtags"),
   legal: z.string().nullable().describe("Pflichthinweis für die Caption, falls die Nische einen verlangt; sonst null"),
 });
@@ -114,22 +126,20 @@ function nicheBlock(n: ContentNiche, members: ContentMember[], series: string | 
     .join("\n");
 }
 
-const CRAFT = `So baust du jedes Reel:
-- Hook in den ersten 2 Sekunden: Bild und Satz gleichzeitig. Ein Problem, das die Zuschauerin kennt, eine Frage, ein Test oder ein Irrtum. Im Bild passiert sofort etwas.
+const CRAFT = `Der Drehauftrag an die Frau, das Wichtigste:
+- Die Frauen haben keine Zeit und sind keine Profis. Sie bekommen nur 1–2 kurze Sätze in Du-Form, die genau sagen, was sie aufnehmen soll. Kein Drehbuch, keine Schritt-Liste, nichts zum Auswendiglernen.
+- Der Auftrag nennt konkret: was sie macht, womit (was sie in der Hand hat) und was sie ganz am Anfang tut und sagt, damit der Schnitt einen Hook hat. Höchstens ein kurzer Satz zum Sagen, den sie in eigenen Worten sagen darf.
+- Gibt es ein Vorbild-Video, bezieht sich der Auftrag darauf („wie im Vorbild, aber …“).
+- Beispiel: „Wir brauchen ein Video von dir, wie du den Jod-Vitamin-C-Test machst, diesmal mit 3 Produkten: Orangensaft aus dem Tetrapak, frische Orange und Paprika. Halte am Anfang alle 3 in die Kamera und frag: ‚Was meint ihr, wer gewinnt?‘“
+- Wähle Ideen und Vorbilder, die eine Frau mit dem Handy im Laden in einem Rutsch filmen kann.
+
+Spannend wird das Video im Schnitt. Das steht ausführlich im Schnittplan (edit_plan), nicht im Auftrag. Der Schnittplan ist auf Englisch, weil die Cutterin kein Deutsch spricht; nur der Text im Bild bleibt Deutsch, mit englischer Bedeutung daneben:
+- Hook in der ersten Sekunde: Bild und Text gleichzeitig, z. B. ein Teaser des Höhepunkts ganz vorne. Ein Problem, eine Frage, ein Test oder ein Irrtum.
 - Spannung über die Mitte: eine offene Frage, die erst am Ende aufgelöst wird (Vergleich, „Tipp mal“, Zähler, das Überraschende zuletzt).
 - Belohnung: ein Satz Wissen oder ein Ergebnis, das man sofort mitnimmt. Nicht verkaufen.
-- Brücke: ein kurzer Satz zur Balance Oase, nur jedes zweite oder dritte Reel deutlich.
-- 20–40 Sekunden, ein Gedanke pro Reel.
-- Sprech-Shots spielen vor der grünen Wand im Laden. Text im Bild, Untertitel und Endkarte macht die Cutterin.
-- Ansprache in Reels: du.
-
-So einfach wie möglich, das ist das Wichtigste:
-- Die Frauen haben keine Zeit, Texte zu lernen, und sind keine Profis. Sie schauen sich das Vorbild-Video an und drehen es nach, mit 2–3 kleinen Änderungen (twists).
-- Wähle deshalb Vorbilder, die man mit dem Handy im Laden fast 1:1 nachdrehen kann.
-- Höchstens 5 Schritte für die Frau. Jeder Schritt sagt konkret, was sie tut, was sie in der Hand hat und was im Bild passiert, sodass Idee und Umsetzung eins zu eins zusammenpassen und die Cutterin daraus schneiden kann.
-- Schritt 1 ist immer der Hook, als konkrete Handlung beschrieben (nicht „Hook zeigen“, sondern z. B. „Tetrapak, Orange und Paprika in die Kamera halten“ mit „Rate mal …“).
-- Gesprochen wird wenig: höchstens ein kurzer Satz pro Schritt, den sie in eigenen Worten sagen darf. Lieber zeigen als reden: Die Botschaft kommt über Bild und Text im Bild.
-- Keine Fachsprache, keine langen Sätze, nichts doppelt.`;
+- Konkret pro Abschnitt: welcher Clip aus ihrem Material, welcher Text im Bild, ungefähr wann. Dazu Musik und Ende.
+- 20–40 Sekunden, ein Gedanke pro Reel. Text im Bild, Untertitel und Endkarte macht die Cutterin.
+- Ansprache in Reels: du.`;
 
 const LEGAL = `Rechtlich (Heilmittelwerbegesetz, Wettbewerbsrecht):
 - Keine Heil- oder Wirkversprechen, keine Diagnose-Sprache, kein „entgiftet“, „heilt“, „hilft gegen“.
@@ -204,14 +214,9 @@ ${JSON.stringify({
   member: members.find((m) => m.id === base.member_id)?.name ?? null,
   format: base.format,
   why_now: base.why_now,
-  hooks: base.hooks,
-  tension: base.tension,
-  reward: base.reward,
-  bridge: base.bridge,
-  twists: base.twists,
-  shots: base.shots,
+  request: base.request,
   props: base.props,
-  cutter_notes: base.cutter_notes,
+  edit_plan: base.edit_plan,
   caption: base.caption,
   inspo_url: base.inspo_url,
 })}
@@ -243,26 +248,15 @@ ${avoid.slice(0, 60).map((t) => `- ${t}`).join("\n") || "(noch keine)"}`;
 
 // ── Saving ────────────────────────────────────────────────────────────
 
-const ENDCARD: Shot = {
-  who: "cutter",
-  what: "Endkarte: Schmetterling im Ring, gold auf Wandgrün, mit Klangschalen-Ton",
-  say: null,
-  text: null,
-  seconds: 2,
-};
-
-function cleanShots(shots: IdeaOut["shots"]): Shot[] {
-  const out: Shot[] = shots
-    .filter((s) => s.what?.trim())
-    .map((s) => ({
-      who: s.who,
-      what: s.what.trim(),
-      say: s.say?.trim() || null,
-      text: s.text?.trim() || null,
-      seconds: s.seconds ?? null,
-    }));
-  if (!out.some((s) => /endkarte/i.test(s.what))) out.push(ENDCARD);
-  return out;
+function cleanPlan(p: EditPlan | null | undefined): EditPlan | null {
+  if (!p) return null;
+  const t = (x: string | null | undefined) => x?.trim() || null;
+  const beats = (p.beats ?? [])
+    .filter((b) => b.clip?.trim() || b.text?.trim())
+    .map((b) => ({ at: b.at?.trim() ?? "", clip: b.clip?.trim() ?? "", text: t(b.text), text_en: t(b.text_en) }));
+  const notes = (p.notes ?? []).map((n) => n.trim()).filter(Boolean);
+  const plan = { story: p.story?.trim() ?? "", beats, music: p.music?.trim() ?? "", ending: p.ending?.trim() ?? "", length: p.length ?? null, notes };
+  return plan.story || beats.length || plan.music || plan.ending || notes.length ? plan : null;
 }
 
 function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[], idea: IdeaOut) {
@@ -272,7 +266,8 @@ function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[]
     members[0] ??
     null;
   const inspoOk = idea.inspo_url && embedUrl(idea.inspo_url) ? idea.inspo_url : null;
-  const hooks = idea.hooks.map((h) => h.trim()).filter(Boolean).slice(0, 3);
+  const plan = cleanPlan(idea.edit_plan);
+  const hooks = plan?.beats[0]?.text ? [plan.beats[0].text] : [];
   return {
     client_id: c.id,
     niche_id: n.id,
@@ -284,13 +279,15 @@ function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[]
     why_now: idea.why_now?.trim() || null,
     hooks,
     hook: hooks[0] ?? null,
-    tension: idea.tension?.trim() || null,
-    reward: idea.reward?.trim() || null,
-    bridge: idea.bridge?.trim() || null,
-    twists: idea.twists.map((t) => t.trim()).filter(Boolean).slice(0, 3),
-    shots: cleanShots(idea.shots),
-    props: idea.props.map((p) => p.trim()).filter(Boolean),
-    cutter_notes: idea.cutter_notes.map((p) => p.trim()).filter(Boolean),
+    request: idea.request.trim(),
+    tension: null,
+    reward: null,
+    bridge: null,
+    twists: [],
+    shots: [],
+    props: idea.props.map((p) => p.trim()).filter(Boolean).slice(0, 3),
+    edit_plan: plan,
+    cutter_notes: [],
     caption: idea.caption?.trim() || null,
     legal: idea.legal?.trim() || n.legal || null,
     inspo_url: inspoOk,
@@ -389,4 +386,26 @@ export async function rewriteIdea(c: ContentClient, idea: ContentIdea, comment: 
     .update({ ...row, status: "neu", source: idea.source })
     .eq("id", idea.id);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Puts an edit plan (and extra edit notes) into English for the editors.
+ * The on-screen text stays German; its English meaning is filled in.
+ */
+export async function translateEditPlan(
+  plan: EditPlan | null,
+  notes: string[],
+): Promise<{ plan: EditPlan | null; notes: string[] }> {
+  if (!plan && !notes.length) return { plan, notes };
+  const Out = z.object({ plan: EditPlanSchema.nullable(), notes: z.array(z.string()) });
+  const res = await client().messages.parse({
+    model: MODEL,
+    max_tokens: 6000,
+    system:
+      "You prepare video editing instructions for an English-speaking video editor. Translate every instruction (story, clip, music, ending, notes and the extra notes list) into clear, simple English; parts already in English stay as they are. Keep `text` (the on-screen text) exactly as it is, in German, and set `text_en` to its English meaning. Keep `at` and `length`. Do not add, drop or reorder beats or notes.",
+    output_config: { effort: "low", format: zodOutputFormat(Out) },
+    messages: [{ role: "user", content: JSON.stringify({ plan, notes }) }],
+  });
+  if (!res.parsed_output) throw new Error("Übersetzung fehlgeschlagen");
+  return { plan: cleanPlan(res.parsed_output.plan ?? plan), notes: res.parsed_output.notes.map((n) => n.trim()).filter(Boolean) };
 }

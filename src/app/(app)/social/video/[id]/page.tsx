@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { CaptionField } from "@/components/content/caption-field";
 import { EditNotes } from "@/components/content/edit-notes";
-import { InspoPanel, JobFiles, JobSteps } from "@/components/content/job-view";
-import { brandOf } from "@/lib/content/brand";
+import { BrandChecklist, EditPlanView, InspoPanel, JobFiles, JobRequest } from "@/components/content/job-view";
 import { contentDb, getItem } from "@/lib/content/db";
 import { dayLong, isoToLocal, todayIn } from "@/lib/content/time";
 import type {
@@ -30,11 +29,11 @@ import {
   sendBackToVa,
   unscheduleItem,
 } from "../../actions";
-import { Glass, PillTabs, ShotRows, fmtNum, inputCls } from "../../shared";
+import { EditPlanFields, Glass, PillTabs, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
 
-type Tab = "auftrag" | "videos" | "posten";
+type Tab = "auftrag" | "schnitt" | "videos" | "posten";
 
 const STAGES: { key: ContentItem["status"]; label: string }[] = [
   { key: "geplant", label: "Drehen" },
@@ -114,11 +113,10 @@ export default async function ContentItemPage({
   const props = (ideaRow as Pick<ContentIdea, "props"> | null)?.props ?? [];
   const insp = inspo as ContentInspo | null;
   const local = item.publish_at ? isoToLocal(item.publish_at, tz) : null;
-  const brand = brandOf(client);
   const files = uploads.length;
 
   const fallback: Tab = item.status === "geplant" ? "auftrag" : ["gedreht", "freigabe"].includes(item.status) ? "videos" : "posten";
-  const tab: Tab = (["auftrag", "videos", "posten"] as const).find((t) => t === searchParams.tab) ?? fallback;
+  const tab: Tab = (["auftrag", "schnitt", "videos", "posten"] as const).find((t) => t === searchParams.tab) ?? fallback;
   const href = (t: Tab) => `/social/video/${item.id}?tab=${t}`;
 
   return (
@@ -163,6 +161,7 @@ export default async function ContentItemPage({
         current={tab}
         tabs={[
           { key: "auftrag", label: "Drehauftrag", href: href("auftrag") },
+          { key: "schnitt", label: "Schnittplan", href: href("schnitt") },
           { key: "videos", label: "Videos", href: href("videos"), count: files },
           { key: "posten", label: "Caption & Posten", href: href("posten") },
         ]}
@@ -173,24 +172,14 @@ export default async function ContentItemPage({
           <div className="space-y-4">
             <Glass className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold">So dreht {member?.name ?? "sie"} es</h2>
+                <h2 className="font-semibold">Auftrag an {member?.name ?? "die Mitarbeiterin"}</h2>
                 <span className="text-xs text-white/45">so steht es auf ihrem Handy</span>
               </div>
-              {item.brief && <p className="text-sm text-white/75">Darum geht’s: {item.brief}</p>}
-              <JobSteps item={item} lang="de" />
-              {props.length > 0 && <p className="text-sm text-white/60">Mitbringen: {props.join(", ")}</p>}
-            </Glass>
-
-            <Glass className="space-y-2">
-              <h2 className="font-semibold">Für die Cutterin</h2>
-              <EditNotes token={client.va_token} itemId={item.id} initial={item.edit_notes ?? []} lang="de" />
-              <p className="text-[11px] text-white/40">
-                Immer dabei ({brand.name}): {brand.checklist.join(", ")}
-              </p>
+              <JobRequest item={item} props={props} lang="de" />
             </Glass>
 
             <details className="glass-card rounded-2xl p-4">
-              <summary className="cursor-pointer text-sm font-medium">Drehauftrag ändern</summary>
+              <summary className="cursor-pointer text-sm font-medium">Auftrag ändern</summary>
               <ActionForm action={saveItem} success="Gespeichert" className="mt-4 space-y-3">
                 <input type="hidden" name="id" value={item.id} />
                 <div className="grid gap-3 sm:grid-cols-[1fr_200px_160px]">
@@ -212,28 +201,74 @@ export default async function ContentItemPage({
                     <input type="date" name="shoot_due" defaultValue={item.shoot_due ?? ""} className={inputCls} />
                   </Field>
                 </div>
-                <Field label="Darum geht’s (ein Satz)">
-                  <input name="brief" defaultValue={item.brief ?? ""} className={inputCls} />
+                <Field label="Auftrag (1–2 Sätze: was sie aufnimmt und was sie am Anfang macht und sagt)">
+                  <textarea name="brief" rows={3} defaultValue={item.brief ?? ""} className={inputCls} />
                 </Field>
+                {item.shots.length > 0 && (
+                  <Field label="Schritte (älterer Auftrag, Zeilen leeren, um sie zu entfernen)">
+                    <textarea name="shots" rows={4} defaultValue={item.shots.join("\n")} className={inputCls} />
+                  </Field>
+                )}
                 <Field label="Vorbild (Instagram- oder TikTok-Link)">
                   <input name="inspo_url" defaultValue={item.inspo_url ?? ""} className={inputCls} />
                 </Field>
-                {item.shot_plan && item.shot_plan.length > 0 ? (
-                  <div>
-                    <input type="hidden" name="has_plan" value="1" />
-                    <p className="mb-2 text-xs text-white/50">
-                      Der erste Schritt ist der Hook. Konkret schreiben: was sie in der Hand hat, was im Bild passiert.
-                    </p>
-                    <ShotRows shots={item.shot_plan} />
-                  </div>
-                ) : (
-                  <Field label="Das filmst du – ein Schritt pro Zeile">
-                    <textarea name="shots" rows={5} defaultValue={item.shots.join("\n")} className={inputCls} />
-                  </Field>
-                )}
                 <Button type="submit">Speichern</Button>
               </ActionForm>
             </details>
+          </div>
+
+          <div className="lg:sticky lg:top-4">
+            <InspoPanel
+              url={item.inspo_url ?? insp?.url ?? null}
+              thumb={insp?.thumb_data ?? insp?.thumbnail_url ?? null}
+              lang="de"
+              height={540}
+            />
+          </div>
+        </div>
+      )}
+
+      {tab === "schnitt" && (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="space-y-4">
+            <Glass className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-semibold">Schnittplan für die Cutterin</h2>
+                <a href={`/va/${client.va_token}/${item.id}`} target="_blank" rel="noreferrer" className="text-xs text-white/50 underline">
+                  So sieht sie es (Englisch) ↗
+                </a>
+              </div>
+              {item.edit_plan ? (
+                <EditPlanView plan={item.edit_plan} lang="de" />
+              ) : (
+                <p className="text-sm text-white/55">Noch kein Schnittplan. Unten anlegen: Hook-Clip, Text im Bild, Musik, Ende.</p>
+              )}
+            </Glass>
+
+            <details className="glass-card rounded-2xl p-4" open={!item.edit_plan}>
+              <summary className="cursor-pointer text-sm font-medium">Schnittplan ändern</summary>
+              <p className="mt-2 text-xs text-white/50">
+                Die Cutterin spricht nur Englisch. Du kannst auf Deutsch schreiben und dann „Speichern und übersetzen“ drücken; der Text im
+                Bild bleibt deutsch.
+              </p>
+              <ActionForm action={saveItem} success="Gespeichert" className="mt-4 space-y-3">
+                <input type="hidden" name="id" value={item.id} />
+                <EditPlanFields plan={item.edit_plan} />
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" name="intent" value="save" variant="outline">
+                    Speichern
+                  </Button>
+                  <Button type="submit" name="intent" value="translate">
+                    Speichern und auf Englisch übersetzen
+                  </Button>
+                </div>
+              </ActionForm>
+            </details>
+
+            <Glass className="grid gap-4 md:grid-cols-2">
+              <EditNotes token={client.va_token} itemId={item.id} initial={item.edit_notes ?? []} lang="de" />
+              <BrandChecklist client={client} lang="de" />
+            </Glass>
           </div>
 
           <div className="lg:sticky lg:top-4">

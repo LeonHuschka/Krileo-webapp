@@ -191,9 +191,11 @@ export type ContentItem = {
   inspo_id: string | null;
   inspo_url: string | null;
   edit_notes: EditNote[];
+  /** Older jobs only: the shot list of the idea. New jobs carry just the request in `brief`. */
   shot_plan: Shot[] | null;
-  /** "So machst du's anders als im Vorbild": max. 3 short points. */
   twists: string[];
+  /** How the editor cuts it, in English. */
+  edit_plan: EditPlan | null;
   idea_id: string | null;
   created_at: string;
   updated_at: string;
@@ -222,6 +224,32 @@ export type Shot = {
   seconds: number | null;
 };
 
+/**
+ * The editor's plan, written in English (the editors don't speak German).
+ * Only the on-screen text stays German, with its English meaning next to it.
+ */
+export type EditBeat = {
+  /** Time range in the final video, e.g. "0–2s". */
+  at: string;
+  /** Which footage is shown (English). */
+  clip: string;
+  /** On-screen text exactly as it goes on the video (German). */
+  text: string | null;
+  /** What that text means (English). */
+  text_en: string | null;
+};
+export type EditPlan = {
+  /** What the video shows and how it unfolds (English, 1–2 sentences). */
+  story: string;
+  /** The cut in order; beat 1 is the hook. */
+  beats: EditBeat[];
+  music: string;
+  ending: string;
+  /** Target length in seconds. */
+  length: number | null;
+  notes: string[];
+};
+
 export type IdeaStatus = "neu" | "freigegeben" | "verworfen";
 
 /** A video idea (written by Claude or by hand), reviewed, then turned into a shoot job. */
@@ -240,7 +268,11 @@ export type ContentIdea = {
   tension: string | null;
   reward: string | null;
   bridge: string | null;
-  /** What she does differently than in the inspo video (max. 3 short points). */
+  /** The shoot job for her: 1–2 sentences, what she films and how it starts. */
+  request: string | null;
+  /** How the editor cuts it, in English. */
+  edit_plan: EditPlan | null;
+  /** Older ideas: what she does differently than in the inspo video. */
   twists: string[];
   shots: Shot[];
   props: string[];

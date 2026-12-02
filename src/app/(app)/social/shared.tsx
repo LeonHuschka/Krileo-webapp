@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { ContentStatus, Shot } from "@/lib/content/types";
+import type { ContentStatus, EditBeat, EditPlan } from "@/lib/content/types";
 import { STATUS_LABEL } from "@/lib/content/types";
 
 /** Violet of the Social Media workspace. */
@@ -127,45 +127,61 @@ export function scoreTone(score: number | null) {
   return "bg-zinc-600";
 }
 
-
-const SHOT_OWNERS: { value: Shot["who"]; label: string }[] = [
-  { value: "member", label: "Frau filmt" },
-  { value: "cutter", label: "Cutterin" },
-  { value: "archiv", label: "Archiv" },
-];
+const planLabel = "mb-1 block text-xs font-medium text-white/55";
 
 /**
- * Editable shot list, one compact row per shot (fields s{i}_who/_what/_say/_text/_sec,
- * read by shotsFromForm). One empty row at the end for a new shot.
+ * The editor's plan as form fields (read by editPlanFromForm): written in
+ * English for the editors, only the on-screen text stays German.
  */
-export function ShotRows({ shots }: { shots: Shot[] }) {
-  const rows: (Shot | null)[] = [...shots, null];
+export function EditPlanFields({ plan }: { plan: EditPlan | null }) {
+  const beats: (EditBeat | null)[] = [...(plan?.beats ?? []), null];
+  if (!plan?.beats.length) beats.push(null, null, null);
   return (
-    <div className="space-y-1.5">
-      <div className="hidden gap-2 px-1 text-[11px] text-white/40 md:grid md:grid-cols-[20px_110px_2fr_1.2fr_1.2fr_56px]">
-        <span />
-        <span>Wer</span>
-        <span>Was sie macht (konkret)</span>
-        <span>Sagt (kurzer Satz)</span>
-        <span>Text im Bild</span>
-        <span>Sek.</span>
-      </div>
-      {rows.map((s, i) => (
-        <div key={i} className="grid items-center gap-2 md:grid-cols-[20px_110px_2fr_1.2fr_1.2fr_56px]">
-          <span className="text-center text-xs font-bold text-violet-300">{i + 1}</span>
-          <select name={`s${i}_who`} defaultValue={s?.who ?? "member"} className={inputCls}>
-            {SHOT_OWNERS.map((w) => (
-              <option key={w.value} value={w.value}>
-                {w.label}
-              </option>
-            ))}
-          </select>
-          <input name={`s${i}_what`} defaultValue={s?.what ?? ""} placeholder={s ? "" : i === 0 ? "Hook: was passiert in den ersten 2 Sekunden?" : "Neuer Schritt"} className={inputCls} />
-          <input name={`s${i}_say`} defaultValue={s?.say ?? ""} className={inputCls} />
-          <input name={`s${i}_text`} defaultValue={s?.text ?? ""} className={inputCls} />
-          <input name={`s${i}_sec`} defaultValue={s?.seconds ?? ""} className={inputCls} />
+    <div className="space-y-3">
+      <input type="hidden" name="has_plan" value="1" />
+      <label className="block">
+        <span className={planLabel}>Story: what the video shows, how it unfolds</span>
+        <textarea name="ep_story" rows={2} defaultValue={plan?.story ?? ""} className={inputCls} />
+      </label>
+      <div className="space-y-1.5">
+        <div className="hidden gap-2 px-1 text-[11px] font-medium text-white/45 md:grid md:grid-cols-[72px_2fr_1.3fr_1.3fr]">
+          <span>Time</span>
+          <span>Clip (what we see; row 1 = hook)</span>
+          <span>On-screen text (German)</span>
+          <span>Meaning (English)</span>
         </div>
-      ))}
+        {beats.map((b, i) => (
+          <div key={i} className="grid gap-2 md:grid-cols-[72px_2fr_1.3fr_1.3fr]">
+            <input name={`ep_${i}_at`} defaultValue={b?.at ?? ""} placeholder={i === 0 ? "0–2s" : ""} className={inputCls} />
+            <input
+              name={`ep_${i}_clip`}
+              defaultValue={b?.clip ?? ""}
+              placeholder={i === 0 ? "Hook: the very first clip" : ""}
+              className={inputCls}
+            />
+            <input name={`ep_${i}_text`} defaultValue={b?.text ?? ""} className={inputCls} />
+            <input name={`ep_${i}_text_en`} defaultValue={b?.text_en ?? ""} className={inputCls} />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 md:grid-cols-[1fr_1fr_110px]">
+        <label>
+          <span className={planLabel}>Music</span>
+          <input name="ep_music" defaultValue={plan?.music ?? ""} className={inputCls} />
+        </label>
+        <label>
+          <span className={planLabel}>Ending</span>
+          <input name="ep_ending" defaultValue={plan?.ending ?? ""} className={inputCls} />
+        </label>
+        <label>
+          <span className={planLabel}>Length (s)</span>
+          <input name="ep_length" type="number" min={5} max={90} defaultValue={plan?.length ?? ""} className={inputCls} />
+        </label>
+      </div>
+      <label className="block">
+        <span className={planLabel}>Notes (one per line)</span>
+        <textarea name="ep_notes" rows={3} defaultValue={plan?.notes.join("\n") ?? ""} className={inputCls} />
+      </label>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/lib/content/types";
 import { rewriteIdeaAction, saveIdea, setIdeaStatus } from "../../actions";
-import { Glass, ShotRows, fmtNum, inputCls } from "../../shared";
+import { EditPlanFields, Glass, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -99,56 +99,38 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
               </Glass>
 
               <Glass className="space-y-3">
-                <h2 className="text-sm font-semibold">Hook: die ersten 2 Sekunden</h2>
-                {idea.hooks.map((h, i) => (
-                  <label key={i} className="flex items-start gap-2 text-sm">
-                    <input type="radio" name="hook_choice" value={h} defaultChecked={h === idea.hook || (!idea.hook && i === 0)} className="mt-1" />
-                    <span>„{h}“</span>
-                  </label>
-                ))}
-                <label className="flex items-start gap-2 text-sm">
-                  <input type="radio" name="hook_choice" value="custom" className="mt-2.5" />
-                  <input name="hook_custom" placeholder="Eigener Hook" className={inputCls} />
+                <label className="block">
+                  <span className="mb-1 block text-sm font-semibold">Auftrag an die Frau</span>
+                  <span className="mb-2 block text-xs text-white/50">
+                    1–2 Sätze: was sie aufnimmt, womit, und was sie ganz am Anfang macht und sagt. Genau so steht es auf ihrem Handy.
+                  </span>
+                  <textarea
+                    name="request"
+                    rows={4}
+                    required
+                    defaultValue={idea.request ?? ""}
+                    placeholder="Wir brauchen ein Video von dir, wie du … Halte am Anfang … in die Kamera und frag: „…?“"
+                    className={`${areaCls} text-base leading-relaxed`}
+                  />
                 </label>
-                <div className="grid gap-3 md:grid-cols-3">
-                  <label>
-                    <span className={labelCls}>Spannung (Mitte)</span>
-                    <input name="tension" defaultValue={idea.tension ?? ""} className={inputCls} />
-                  </label>
-                  <label>
-                    <span className={labelCls}>Darum geht’s (Belohnung, ein Satz)</span>
-                    <input name="reward" defaultValue={idea.reward ?? ""} className={inputCls} />
-                  </label>
-                  <label>
-                    <span className={labelCls}>Brücke zur Oase</span>
-                    <input name="bridge" defaultValue={idea.bridge ?? ""} className={inputCls} />
-                  </label>
-                </div>
+                <label className="block">
+                  <span className={labelCls}>Du brauchst (nur was nicht schon im Auftrag steht, eine Zeile pro Sache)</span>
+                  <textarea name="props" rows={2} defaultValue={idea.props.join("\n")} className={areaCls} />
+                </label>
               </Glass>
 
               <Glass className="space-y-3">
-                <label className="block">
-                  <span className={labelCls}>Anders als im Vorbild (Überblick für dich, eine Zeile pro Punkt)</span>
-                  <textarea name="twists" rows={3} defaultValue={idea.twists.join("\n")} className={areaCls} />
-                </label>
                 <div>
-                  <h2 className="text-sm font-semibold">So dreht sie es</h2>
-                  <p className="mb-2 text-xs text-white/45">
-                    Schritt 1 ist der Hook. Jeder Schritt sagt konkret, was sie in der Hand hat und was im Bild passiert, höchstens 5 Schritte.
+                  <h2 className="text-sm font-semibold">Schnittplan für die Cutterin (Englisch)</h2>
+                  <p className="text-xs text-white/50">
+                    Hier wird es spannend: erster Clip als Hook, welcher Text wann ins Bild kommt, Musik, Ende. Du kannst auf Deutsch
+                    schreiben und „Speichern und übersetzen“ drücken; der Text im Bild bleibt deutsch.
                   </p>
-                  <ShotRows shots={idea.shots} />
                 </div>
+                <EditPlanFields plan={idea.edit_plan} />
               </Glass>
 
               <Glass className="grid gap-3 md:grid-cols-2">
-                <label>
-                  <span className={labelCls}>Was sie braucht (eine Zeile pro Sache)</span>
-                  <textarea name="props" defaultValue={idea.props.join("\n")} className={areaCls} />
-                </label>
-                <label>
-                  <span className={labelCls}>Hinweise für die Cutterin (eine Zeile pro Hinweis)</span>
-                  <textarea name="cutter_notes" defaultValue={idea.cutter_notes.join("\n")} className={areaCls} />
-                </label>
                 <label>
                   <span className={labelCls}>Caption</span>
                   <textarea name="caption" defaultValue={idea.caption ?? ""} className={`${areaCls} min-h-[110px]`} />
@@ -176,6 +158,9 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                 </label>
                 <Button type="submit" name="intent" value="save" variant="outline">
                   Speichern
+                </Button>
+                <Button type="submit" name="intent" value="translate" variant="outline">
+                  Speichern und übersetzen
                 </Button>
                 <Button type="submit" name="intent" value="approve" className="bg-emerald-600 text-white hover:bg-emerald-500">
                   Speichern und freigeben

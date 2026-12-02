@@ -69,7 +69,11 @@ const IdeaSchema = z.object({
   title: z.string().describe("Kurzer, griffiger Arbeitstitel"),
   member: z.string().describe("Vorname der Frau, die dreht (eine aus der Liste)"),
   format: z.string().describe("Content-Form, eine aus der Liste"),
-  why_now: z.string().describe("1 kurzer Satz: warum dieses Thema gerade jetzt passt (Anlass, Saison, Schlagzeile, Trend)"),
+  why_now: z
+    .string()
+    .describe(
+      "1 kurzer Satz: warum dieses Thema gerade jetzt passt. Am besten eine echte Schlagzeile, Umfrage oder Zahl aus der Recherche, mit Quelle (z. B. „Laut Forsa fühlen sich 42 % im Advent gestresst“); sonst Anlass, Saison oder Trend.",
+    ),
   inspo_url: z.string().nullable().describe("URL eines echten, öffentlichen TikTok- oder Instagram-Videos aus der Recherche, das man mit dem Handy im Laden nachdrehen kann; null wenn keins passt"),
   inspo_platform: z.enum(["tiktok", "instagram"]).nullable(),
   inspo_account: z.string().nullable(),
@@ -127,6 +131,7 @@ Beispiel:
 
 Unser Logo (der goldene Schmetterling) muss in jedem Video im Bild sein, als Anstecker oder im Hintergrund.
 Jedes Video beginnt damit, dass sie „So Schätzele“ sagt (unsere feste Begrüßung, steht auf ihrer Erinnerungsliste). Das musst du nicht extra in den Auftrag schreiben; in den edit_notes beginnt das Video mit diesem Gruß, direkt danach der Hook.
+Der beste Hook ist oft das „Warum jetzt“: Gibt es dazu eine echte Schlagzeile, Umfrage oder Zahl, startet das Video damit. Der Cutter blendet am Anfang die Schlagzeile als Screenshot oder Schlagzeilen-Karte ein, die Frau zeigt darauf und sagt z. B. „So Schätzele, hast du das gelesen?“, dann kommt ihr Teil. Im Text für die Frau steht dann: „- Am Anfang: Zeig nach oben (dort blenden wir die Schlagzeile ein) und sag: …“. In den edit_notes ist der erste Punkt der Hook mit dem genauen Wortlaut der Schlagzeile (Deutsch, mit englischer Bedeutung) und der Quelle (Medium, URL wenn bekannt). Zahlen nur, wenn sie in der Recherche stehen.
 Wenn es ein passendes Vorbild-Video gibt, umso besser: dann kann man sich die Idee sofort vorstellen.
 Gute Reels: Hook in der ersten Sekunde, eine offene Frage bis zum Schluss, am Ende ein Satz Wissen oder Ergebnis. 20–40 Sekunden, ein Gedanke pro Reel, Ansprache du. Wähle Ideen, die eine Frau mit dem Handy im Laden in einem Rutsch filmen kann.`;
 
@@ -142,7 +147,7 @@ Nische: ${n.name}${n.offer ? ` – ${n.offer}` : ""}.
 Heute ist ${todayIn(c.timezone)}. Anstehende Anlässe: ${occasions.join("; ")}.
 
 Suche im Web und liefere kurze Notizen:
-1. Aktuelle Themen, Schlagzeilen oder Trends (Deutschland, letzte Wochen), die zu dieser Nische passen und bei Frauen 25–65 Interesse wecken.
+1. Aktuelle Schlagzeilen, Umfragen und Zahlen (Deutschland, letzte Wochen), die zu dieser Nische passen und bei Frauen 25–65 Interesse wecken. Für jede: der genaue Wortlaut bzw. die Zahl, die Quelle (Medium oder Institut) und die URL. Nur was in den Suchergebnissen wirklich steht.
 2. 3–5 konkrete, erfolgreiche Kurzvideos auf TikTok oder Instagram zu dieser Nische, die sich als Format-Vorbild eignen und die eine Frau mit dem Handy im Laden einfach nachdrehen kann (wenig Schnitt, wenig Text, klare Handlung). Für jedes: die exakte URL (Form tiktok.com/@name/video/ZAHL oder instagram.com/reel/CODE), Account, Aufrufe falls sichtbar, und was daran funktioniert.
 Gib nur URLs an, die du in den Suchergebnissen wirklich gesehen hast. Keine erfundenen Links.`;
   let messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];

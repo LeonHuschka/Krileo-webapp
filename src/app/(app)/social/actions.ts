@@ -956,6 +956,32 @@ export async function setIdeaStatus(fd: FormData): Promise<ActionResult> {
   });
 }
 
+/** Throws an idea out and lets Claude write a new one for the same niche in its place. */
+export async function replaceIdea(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const idea = await ideaById(str(fd, "id"));
+    if (idea.item_id) throw new Error("Schon freigegeben");
+    await contentDb().from("content_ideas").update({ status: "verworfen" }).eq("id", idea.id);
+    refresh();
+    if (!idea.niche_id) return;
+    const r = await fillIdeas(await clientById(idea.client_id), { nicheId: idea.niche_id, add: 1 });
+    refresh();
+    if (!r.saved && r.errors.length) throw new Error(r.errors.join(" · "));
+  });
+}
+
+/** Deletes an idea for good (only while it is not a shoot job yet). */
+export async function deleteIdea(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const { error } = await contentDb().from("content_ideas").delete().eq("id", str(fd, "id")).is("item_id", null);
+    if (error) throw new Error(error.message);
+    refresh();
+    if (str(fd, "back")) redirect("/social/ideen");
+  });
+}
+
 /** Claude rewrites an idea with Leon's comment. */
 export async function rewriteIdeaAction(fd: FormData): Promise<ActionResult> {
   return run(async () => {

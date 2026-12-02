@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Plus, RefreshCw, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { QuotedText } from "@/components/content/quoted-text";
@@ -9,7 +9,7 @@ import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { approveIdea, createOwnIdea, generateIdeas, setIdeaStatus } from "../actions";
+import { approveIdea, createOwnIdea, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
 import { NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -206,23 +206,36 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                           <Check /> Freigeben
                         </Button>
                       </ActionForm>
-                      <ActionForm action={setIdeaStatus}>
+                      <ActionForm action={replaceIdea} success="Neue Idee ist da">
                         <input type="hidden" name="id" value={idea.id} />
-                        <input type="hidden" name="status" value="verworfen" />
-                        <button className="rounded-full p-1.5 text-white/60 hover:bg-white/10" title="Verwerfen">
-                          <X className="h-4 w-4" />
+                        <button className="rounded-full p-1.5 text-white/60 hover:bg-white/10" title="Neue Idee statt dieser (dauert ca. 1 Minute)">
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                      </ActionForm>
+                      <ActionForm action={deleteIdea} confirm="Diese Idee endgültig löschen?">
+                        <input type="hidden" name="id" value={idea.id} />
+                        <button className="rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-rose-300" title="Löschen">
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </ActionForm>
                     </>
                   )}
                   {tab === "verworfen" && (
-                    <ActionForm action={setIdeaStatus}>
-                      <input type="hidden" name="id" value={idea.id} />
-                      <input type="hidden" name="status" value="neu" />
-                      <button className="flex items-center gap-1 rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10">
-                        <RotateCcw className="h-3.5 w-3.5" /> Wiederherstellen
-                      </button>
-                    </ActionForm>
+                    <>
+                      <ActionForm action={setIdeaStatus}>
+                        <input type="hidden" name="id" value={idea.id} />
+                        <input type="hidden" name="status" value="neu" />
+                        <button className="flex items-center gap-1 rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10">
+                          <RotateCcw className="h-3.5 w-3.5" /> Wiederherstellen
+                        </button>
+                      </ActionForm>
+                      <ActionForm action={deleteIdea} confirm="Diese Idee endgültig löschen?">
+                        <input type="hidden" name="id" value={idea.id} />
+                        <button className="rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-rose-300" title="Löschen">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </ActionForm>
+                    </>
                   )}
                   {tab === "freigegeben" && idea.item_id ? (
                     <Link

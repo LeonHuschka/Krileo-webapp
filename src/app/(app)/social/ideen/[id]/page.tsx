@@ -7,7 +7,7 @@ import { ReelEmbed, embedUrl } from "@/components/content/reel";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/lib/content/types";
-import { rewriteIdeaAction, saveIdea, setIdeaStatus } from "../../actions";
+import { deleteIdea, rewriteIdeaAction, saveIdea, setIdeaStatus } from "../../actions";
 import { Glass, fmtNum, inputCls } from "../../shared";
 
 export const dynamic = "force-dynamic";
@@ -159,13 +159,20 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                   <Sparkles /> Neu schreiben lassen
                 </Button>
               </ActionForm>
-              <ActionForm action={setIdeaStatus} confirm="Idee verwerfen?">
-                <input type="hidden" name="id" value={idea.id} />
-                <input type="hidden" name="status" value="verworfen" />
-                <button className="flex items-center gap-1 text-xs text-rose-300 hover:text-rose-200">
-                  <Trash2 className="h-3.5 w-3.5" /> Verwerfen
-                </button>
-              </ActionForm>
+              <div className="flex flex-col items-start gap-2">
+                <ActionForm action={setIdeaStatus} confirm="Idee verwerfen?">
+                  <input type="hidden" name="id" value={idea.id} />
+                  <input type="hidden" name="status" value="verworfen" />
+                  <button className="text-xs text-white/60 hover:text-white">Verwerfen</button>
+                </ActionForm>
+                <ActionForm action={deleteIdea} confirm="Diese Idee endgültig löschen?">
+                  <input type="hidden" name="id" value={idea.id} />
+                  <input type="hidden" name="back" value="1" />
+                  <button className="flex items-center gap-1 text-xs text-rose-300 hover:text-rose-200">
+                    <Trash2 className="h-3.5 w-3.5" /> Löschen
+                  </button>
+                </ActionForm>
+              </div>
             </div>
           )}
         </div>

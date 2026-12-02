@@ -12,10 +12,10 @@ import type { ContentUpload } from "@/lib/content/types";
 import { SendToCutter } from "./send-button";
 
 const FILM_RULES = [
-  "Den goldenen Schmetterling anstecken",
-  "Alles, was du in die Kamera sagst, vor der grünen Wand",
+  "Den goldenen Schmetterling (unser Logo) anstecken",
+  "Am Anfang immer „So Schätzele“",
   "Handy hochkant, Licht von vorne",
-  "Lieber zweimal aufnehmen, die Cutterin sucht das Beste aus",
+  "Lieber 2x aufnehmen, wir sortieren aus",
 ];
 
 function Step({ n, children }: { n: number; children: React.ReactNode }) {

@@ -184,6 +184,9 @@ Wiedererkennung (${brand.name}), gilt für jedes Reel:
 ${brand.rules.map((r) => `- ${r.title}: ${r.text}`).join("\n")}
 No-Gos: ${brand.noGos.join(", ")}.
 
+Heute ist ${todayIn(c.timezone)}. Jahreszahlen und Anlässe passend dazu.
+Preise, Zahlen und Angaben über die Frauen nur aus den Angaben oben oder der Recherche, nie erfinden.
+
 ${CRAFT}
 
 ${LEGAL}

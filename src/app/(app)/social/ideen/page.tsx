@@ -128,7 +128,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
               <ActionForm action={createOwnIdea} className="mt-3 space-y-3">
                 <input type="hidden" name="client_id" value={client.id} />
                 <div>
-                  <p className="mb-1.5 text-xs text-white/55">Nische (zwei wählen = Stitch, beide Frauen drehen zusammen)</p>
+                  <p className="mb-1.5 text-xs text-white/55">Nische (zwei wählen = Stitch: eine Frau dreht für beide Themen)</p>
                   <div className="flex flex-wrap gap-1.5">
                     {niches.map((n) => (
                       <label key={n.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-xs has-[:checked]:bg-white/20">
@@ -157,10 +157,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           {ideas.map((idea) => {
             const n = niches.find((x) => x.id === idea.niche_id);
             const m = members.find((x) => x.id === idea.member_id);
-            const who = [m, ...(idea.co_member_ids ?? []).map((id) => members.find((x) => x.id === id))]
-              .filter(Boolean)
-              .map((x) => x!.name)
-              .join(" + ");
+            const who = m?.name ?? "";
             return (
               <article key={idea.id} className="glass-card flex flex-col gap-3 overflow-hidden rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2 text-xs">

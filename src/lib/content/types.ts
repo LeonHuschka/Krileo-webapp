@@ -191,8 +191,6 @@ export type ContentItem = {
   inspo_id: string | null;
   inspo_url: string | null;
   edit_notes: EditNote[];
-  /** Further members who film this video with her (a stitch across niches). */
-  co_member_ids: string[];
   /** Older jobs only: the shot list of the idea. New jobs carry just the request in `brief`. */
   shot_plan: Shot[] | null;
   twists: string[];
@@ -244,8 +242,6 @@ export type ContentIdea = {
   bridge: string | null;
   /** The shoot job for her: 1–2 sentences, what she films and how it starts. */
   request: string | null;
-  /** Further members who film it with her (a stitch across niches). */
-  co_member_ids: string[];
   /** Older ideas: what she does differently than in the inspo video. */
   twists: string[];
   shots: Shot[];

@@ -27,8 +27,7 @@ async function access(role: Role, token: string, itemId: string): Promise<Access
   if (!item) throw new Error("Video nicht gefunden");
   if (role === "member") {
     const m = await memberByToken(token);
-    if (!m || (item.member_id !== m.member.id && !(item.co_member_ids ?? []).includes(m.member.id)))
-      throw new Error("Link ungültig");
+    if (!m || item.member_id !== m.member.id) throw new Error("Link ungültig");
     if (!["geplant", "gedreht"].includes(item.status)) throw new Error("Für dieses Video ist kein Upload mehr nötig");
     return { client: m.client, item, member: m.member, who: m.member.name };
   }

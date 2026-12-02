@@ -291,10 +291,6 @@ export async function saveItem(fd: FormData): Promise<ActionResult> {
       }
     }
 
-    if (has("co_member_id")) {
-      const co = strOrNull(fd, "co_member_id");
-      patch.co_member_ids = co && co !== (patch.member_id ?? item.member_id) ? [co] : [];
-    }
     // Edit notes for the editor, one per line; German lines are put into English.
     if (has("edit_notes")) {
       const texts = await englishNotes(lines(str(fd, "edit_notes")));
@@ -874,7 +870,6 @@ async function approve(idea: ContentIdea, shootDue: string | null): Promise<stri
       brief,
       shots: legacy.filter((s) => s.who === "member").map((s) => s.what),
       shot_plan: legacy.length ? legacy : null,
-      co_member_ids: (idea.co_member_ids ?? []).filter((id) => id !== member.id),
       shoot_due: due,
       publish_at: localToIso(publishDay, client.reel_time, client.timezone),
       status: "geplant",
@@ -908,7 +903,6 @@ export async function saveIdea(fd: FormData): Promise<ActionResult> {
     const patch = {
       title: str(fd, "title") || idea.title,
       member_id: strOrNull(fd, "member_id"),
-      co_member_ids: ((co) => (co && co !== strOrNull(fd, "member_id") ? [co] : []))(strOrNull(fd, "co_member_id")),
       request,
       cutter_notes: await englishNotes(lines(str(fd, "cutter_notes"))),
       caption: strOrNull(fd, "caption"),

@@ -105,8 +105,7 @@ export default async function ContentItemPage({
   const formats = (fmts ?? []) as ContentFormat[];
   const uploads = (ups ?? []) as ContentUpload[];
   const member = members.find((m) => m.id === item.member_id) ?? null;
-  const co = (item.co_member_ids ?? []).map((id) => members.find((m) => m.id === id)).filter((m): m is ContentMember => !!m);
-  const names = [member, ...co].filter(Boolean).map((m) => m!.name).join(" + ");
+  const names = member?.name ?? "";
   const insp = inspo as ContentInspo | null;
   const local = item.publish_at ? isoToLocal(item.publish_at, tz) : null;
   const files = uploads.length;
@@ -201,7 +200,7 @@ export default async function ContentItemPage({
               <summary className="cursor-pointer text-sm font-medium">Ändern</summary>
               <ActionForm action={saveItem} success="Gespeichert" className="mt-4 space-y-3">
                 <input type="hidden" name="id" value={item.id} />
-                <div className="grid gap-3 sm:grid-cols-[1fr_170px_170px_150px]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_200px_160px]">
                   <Field label="Titel">
                     <input name="title" defaultValue={item.title} className={inputCls} />
                   </Field>
@@ -212,16 +211,6 @@ export default async function ContentItemPage({
                         <option key={m.id} value={m.id}>
                           {m.name}
                           {m.active ? "" : " (inaktiv)"}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Mit (Stitch)">
-                    <select name="co_member_id" defaultValue={item.co_member_ids?.[0] ?? ""} className={inputCls}>
-                      <option value="">niemand</option>
-                      {members.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
                         </option>
                       ))}
                     </select>

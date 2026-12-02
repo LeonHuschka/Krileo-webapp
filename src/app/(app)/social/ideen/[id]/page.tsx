@@ -74,7 +74,7 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
           <ActionForm action={saveIdea} success="Gespeichert" className="space-y-4">
             <input type="hidden" name="id" value={idea.id} />
             <fieldset disabled={locked} className="contents">
-              <Glass className="grid gap-3 md:grid-cols-[1fr_200px_200px]">
+              <Glass className="grid gap-3 md:grid-cols-[1fr_220px]">
                 <label>
                   <span className={labelCls}>Titel</span>
                   <input name="title" defaultValue={idea.title} className={inputCls} />
@@ -90,22 +90,11 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                     ))}
                   </select>
                 </label>
-                <label>
-                  <span className={labelCls}>Mit (Stitch, optional)</span>
-                  <select name="co_member_id" defaultValue={idea.co_member_ids?.[0] ?? ""} className={inputCls}>
-                    <option value="">niemand</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </Glass>
 
               <Glass className="space-y-4">
                 <label className="block">
-                  <span className="mb-1 block text-sm font-semibold">Für die Frau{idea.co_member_ids?.length ? "en" : ""}</span>
+                  <span className="mb-1 block text-sm font-semibold">Für die Frau</span>
                   <span className="mb-2 block text-xs text-white/50">Kurz, was sie dreht und sagt. Genau so steht es auf ihrem Handy.</span>
                   <textarea
                     name="request"

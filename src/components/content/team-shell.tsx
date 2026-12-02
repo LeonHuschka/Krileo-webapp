@@ -18,6 +18,15 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Shown to the agency on top of the preview of a member's view. */
+export function PreviewBar({ name }: { name: string }) {
+  return (
+    <div className="sticky top-0 z-10 bg-[#C99A45] px-4 py-2 text-center text-sm text-white">
+      👁 Vorschau: genau so sieht {name} es. Hochladen ist echt und landet in ihrem Video.
+    </div>
+  );
+}
+
 export function TeamHeader({ kicker, title, children }: { kicker: string; title: string; children?: React.ReactNode }) {
   return (
     <header className="bg-[#2F4A3F] px-5 pb-8 pt-10 text-[#F7E5C5]">

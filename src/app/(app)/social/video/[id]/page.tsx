@@ -164,7 +164,14 @@ export default async function ContentItemPage({
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-4">
             <Glass className="space-y-2">
-              <h2 className="text-sm font-semibold text-white/60">Für {member?.name ?? "die Mitarbeiterin"}</h2>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold text-white/60">Für {member?.name ?? "die Mitarbeiterin"}</h2>
+                {member && (
+                  <a href={`/meine-videos/${item.id}?als=${member.id}`} target="_blank" rel="noreferrer" className="text-xs text-white/45 underline">
+                    So sieht {member.name} es ↗
+                  </a>
+                )}
+              </div>
               <JobRequest item={item} />
             </Glass>
 

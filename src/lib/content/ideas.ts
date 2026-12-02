@@ -78,7 +78,7 @@ const IdeaSchema = z.object({
   request: z
     .string()
     .describe(
-      "Für die Frau, auf Deutsch, mit Namen angesprochen: kurze Beschreibung des Videos, gern als kleine Liste (Am Anfang / Dann / Am Ende) mit den Sätzen, die sie sagt. Höchstens 90 Wörter.",
+      "Für die Frau, auf Deutsch, mit Namen angesprochen: ein kurzer Einleitungssatz, dann 2 bis 4 Listenpunkte, jeder in einer eigenen Zeile mit „- Am Anfang: …“ / „- Dann: …“ / „- Am Ende: …“ und den Sätzen, die sie sagt. Höchstens 90 Wörter.",
     ),
   edit_notes: z
     .array(z.string())
@@ -110,7 +110,7 @@ function nicheBlock(n: ContentNiche, members: ContentMember[], series: string | 
 
 const CRAFT = `Halte alles klein und einfach (KISS). Jede Idee hat nur zwei Texte:
 
-1. request: für die Frau, auf Deutsch, direkt mit Namen angesprochen. Beschreib kurz das Video, damit sie die Idee dahinter versteht und es drehen kann: was sie macht, womit, und was sie sagt (am Anfang der Hook, bei Bedarf ein Satz in der Mitte, am Ende). Gern als kleine Liste. Kein Drehbuch, keine Kamera-Fachsprache, keine Schnitt-Hinweise.
+1. request: für die Frau, auf Deutsch, direkt mit Namen angesprochen. Beschreib kurz das Video, damit sie die Idee dahinter versteht und es drehen kann: was sie macht, womit, und was sie sagt (am Anfang der Hook, bei Bedarf ein Satz in der Mitte, am Ende). Immer so aufgebaut: ein kurzer Einleitungssatz, dann eine Liste mit 2 bis 4 Punkten, jeder Punkt in einer eigenen Zeile mit „- “ und einer kurzen Überschrift mit Doppelpunkt („- Am Anfang: …“, „- Dann: …“, „- Am Ende: …“). Kein Drehbuch, keine Kamera-Fachsprache, keine Schnitt-Hinweise.
 Beispiel:
 „Tabita, wir brauchen ein Video, in dem du nochmal deinen Vitamin-C-Test machst, diesmal mit 3 Produkten, die jeder kennt: Orangensaft aus dem Tetrapak, frischer Orangensaft von Aldi und frische Paprika.
 - Am Anfang: Halte alle 3 in die Kamera und sag: „Was denkt ihr, wer gewinnt?“

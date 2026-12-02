@@ -5,7 +5,8 @@ import { QuotedText } from "@/components/content/quoted-text";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
 import { UploadButton } from "@/components/content/upload-button";
 import { contentDb, getItem } from "@/lib/content/db";
-import { currentTeamMember } from "@/lib/content/team-auth";
+import { teamView } from "@/lib/content/team-auth";
+import { PreviewBar } from "@/components/content/team-shell";
 import { dayLong, relativeDay } from "@/lib/content/time";
 import type { ContentUpload } from "@/lib/content/types";
 import { SendToCutter } from "./send-button";
@@ -31,10 +32,10 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
  * two sentences (what to film, how it starts), the inspo to look at, one
  * upload button. Making it interesting is the editor's job.
  */
-export default async function MyVideoPage({ params }: { params: { id: string } }) {
-  const tm = await currentTeamMember();
+export default async function MyVideoPage({ params, searchParams }: { params: { id: string }; searchParams: { als?: string } }) {
+  const tm = await teamView(searchParams.als);
   if (!tm) redirect("/");
-  const { member, client } = tm;
+  const { member, client, preview } = tm;
   const item = await getItem(params.id);
   if (!item || item.member_id !== member.id) notFound();
   const tz = client.timezone;
@@ -48,9 +49,10 @@ export default async function MyVideoPage({ params }: { params: { id: string } }
 
   return (
     <>
+      {preview && <PreviewBar name={member.name} />}
       <header className="bg-[#2F4A3F] px-5 pb-7 pt-6 text-[#F7E5C5]">
         <div className="mx-auto max-w-xl">
-          <Link href="/meine-videos" className="inline-flex items-center gap-1 text-base text-[#F7E5C5]/80">
+          <Link href={preview ? `/meine-videos?als=${member.id}` : "/meine-videos"} className="inline-flex items-center gap-1 text-base text-[#F7E5C5]/80">
             <ChevronLeft className="h-5 w-5" /> Meine Videos
           </Link>
           <h1 className="mt-3 text-3xl leading-tight" style={{ fontFamily: "var(--font-head)" }}>

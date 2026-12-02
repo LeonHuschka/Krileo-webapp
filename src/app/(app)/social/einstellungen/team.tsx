@@ -55,8 +55,8 @@ export async function TeamSection({ client }: { client: ContentClient }) {
                   <CopyButton text={invite} label="Einladungslink kopieren" />
                 )}
                 <CopyButton text={link} label="Alter Link (ohne Login)" />
-                <a href={link} target="_blank" rel="noreferrer" className="underline">
-                  Ihre Seite
+                <a href={`/meine-videos?als=${m.id}`} target="_blank" rel="noreferrer" className="underline">
+                  So sieht {m.name} es
                 </a>
                 <ActionForm action={newMemberLink} confirm={`Neuen Link für ${m.name}? Der alte geht dann nicht mehr.`}>
                   <input type="hidden" name="id" value={m.id} />

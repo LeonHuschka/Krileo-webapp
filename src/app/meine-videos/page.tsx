@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { TeamHeader } from "@/components/content/team-shell";
+import { PreviewBar, TeamHeader } from "@/components/content/team-shell";
 import { contentDb } from "@/lib/content/db";
-import { currentTeamMember } from "@/lib/content/team-auth";
+import { teamView } from "@/lib/content/team-auth";
 import { dayLong, daysUntil, relativeDay } from "@/lib/content/time";
 import type { ContentItem, ContentUpload } from "@/lib/content/types";
 import { SignOut } from "./sign-out";
@@ -18,10 +18,11 @@ const STATUS: Record<ContentItem["status"], string> = {
 };
 
 /** The team member's home: what to shoot this week, in order. */
-export default async function MyVideosPage() {
-  const tm = await currentTeamMember();
+export default async function MyVideosPage({ searchParams }: { searchParams: { als?: string } }) {
+  const tm = await teamView(searchParams.als);
   if (!tm) redirect("/");
-  const { member, client } = tm;
+  const { member, client, preview } = tm;
+  const q = preview ? `?als=${member.id}` : "";
   const tz = client.timezone;
   const db = contentDb();
 
@@ -43,6 +44,7 @@ export default async function MyVideosPage() {
 
   return (
     <>
+      {preview && <PreviewBar name={member.name} />}
       <TeamHeader kicker={client.name} title={`Hallo ${member.name} 🌿`}>
         <p className="mt-3 text-lg opacity-90">
           {todo.length === 0
@@ -60,7 +62,7 @@ export default async function MyVideosPage() {
           return (
             <Link
               key={item.id}
-              href={`/meine-videos/${item.id}`}
+              href={`/meine-videos/${item.id}${q}`}
               className="block overflow-hidden rounded-3xl bg-white shadow-sm active:scale-[0.99]"
             >
               <div className={`px-5 py-2.5 text-base font-medium ${late ? "bg-[#873A39] text-white" : "bg-[#C99A45]/20"}`}>
@@ -115,7 +117,7 @@ export default async function MyVideosPage() {
 
         <div className="flex items-center justify-between pb-6 pt-2 text-sm opacity-60">
           <span>Angemeldet als {member.email ?? member.name}</span>
-          <SignOut />
+          {!preview && <SignOut />}
         </div>
       </main>
     </>

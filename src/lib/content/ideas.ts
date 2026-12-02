@@ -358,7 +358,10 @@ export async function rewriteIdea(c: ContentClient, idea: ContentIdea, comment: 
   const ms = membersFor(n, members);
   const out = await write(c, n, ms, 1, "", occasionsAhead(todayIn(c.timezone)), [], comment, idea);
   if (!out[0]) throw new Error("Claude hat keine neue Fassung geliefert");
-  const row = rowFromIdea(c, n, ms.length ? ms : members, out[0]);
+  // Keep who films it unless the new version names someone else.
+  const cur = members.find((m) => m.id === idea.member_id);
+  const pool = [...(cur ? [cur] : []), ...ms.filter((m) => m !== cur), ...members.filter((m) => m !== cur && !ms.includes(m))];
+  const row = rowFromIdea(c, n, pool, out[0]);
   // Keep a working inspo link if the rewrite dropped it.
   if (!row.inspo_url && idea.inspo_url) {
     Object.assign(row, {

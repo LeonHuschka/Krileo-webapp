@@ -17,6 +17,8 @@ async function requireUser() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Nicht authentifiziert");
+  const { data: me } = await supabase.from("user_profiles").select("access").eq("id", user.id).single();
+  if (!me || me.access === "social") throw new Error("Kein Zugriff");
   return { supabase, user };
 }
 

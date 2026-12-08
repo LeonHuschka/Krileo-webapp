@@ -2,7 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /einladung/<token>: a team member creates her own login from her invite link.
-const PUBLIC_ROUTES = ["/login", "/signup", "/auth", "/einladung"];
+const PUBLIC_ROUTES = ["/login", "/signup", "/auth", "/einladung", "/beitreten"];
+
+// Access "social" (e.g. the quality reviewer) only gets the Social Media
+// workspace, without its settings. /meine-videos has its own check.
+const SOCIAL_ALLOWED = ["/social", "/api/content", "/meine-videos"];
+const SOCIAL_BLOCKED = ["/social/einstellungen"];
 
 // Machine-to-machine endpoints that authenticate themselves (webhook
 // shared-secret, cron Bearer/UA). They must NOT be redirected to /login
@@ -67,6 +72,19 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
+  }
+
+  const socialOk =
+    SOCIAL_ALLOWED.some((r) => pathname === r || pathname.startsWith(`${r}/`)) &&
+    !SOCIAL_BLOCKED.some((r) => pathname.startsWith(r));
+  if (user && !socialOk && !pathname.startsWith("/api/")) {
+    const { data: profile } = await supabase.from("user_profiles").select("access").eq("id", user.id).maybeSingle();
+    if (profile?.access === "social") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/social";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
   }
 
   return supabaseResponse;

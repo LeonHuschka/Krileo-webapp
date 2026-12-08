@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, Globe, Clapperboard } from "lucide-react";
-import { WORKSPACES, workspaceFor } from "@/components/layout/workspaces";
+import { workspaceFor, workspacesFor } from "@/components/layout/workspaces";
 
 const ICONS = { agency: Building2, website: Globe, social: Clapperboard } as const;
 
 /** Floating pills for the three workspaces; the active one glows in its colour. */
-export function WorkspaceTabs() {
+export function WorkspaceTabs({ role }: { role?: string | null }) {
   const pathname = usePathname();
   const current = workspaceFor(pathname).key;
   return (
     <nav className="flex gap-1.5 overflow-x-auto rounded-full border border-white/5 bg-white/[0.03] p-1 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)]">
-      {WORKSPACES.map((ws) => {
+      {workspacesFor(role).map((ws) => {
         const Icon = ICONS[ws.key];
         const active = ws.key === current;
         return (

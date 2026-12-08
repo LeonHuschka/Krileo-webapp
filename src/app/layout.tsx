@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -10,6 +10,13 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 export const metadata: Metadata = {
   title: `${APP_NAME} — Agency Tracking`,
   description: "Auftrags- und Acquisition-Tracking für die Krileo-Agency",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0b0d12",
 };
 
 export default function RootLayout({
@@ -24,7 +31,7 @@ export default function RootLayout({
     >
       <body>
         {children}
-        <Toaster richColors position="bottom-right" />
+        <Toaster richColors position="bottom-right" mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }} />
       </body>
     </html>
   );

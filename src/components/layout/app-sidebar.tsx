@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { UserProfileRow } from "@/lib/types/database";
-import { isActive, workspaceFor } from "@/components/layout/workspaces";
+import { isActive, workspaceForRole } from "@/components/layout/workspaces";
 import { ClientSwitcher, type SocialClientOption } from "@/components/layout/client-switcher";
 
 /** Floating sidebar of the active workspace, tinted in its colour. */
@@ -18,7 +18,7 @@ export function AppSidebar({
   socialClient: string | null;
 }) {
   const pathname = usePathname();
-  const ws = workspaceFor(pathname);
+  const ws = workspaceForRole(pathname, user.access);
   const accent = `hsl(${ws.hsl})`;
 
   return (

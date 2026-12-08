@@ -52,7 +52,7 @@ export function TopBar({ user }: { user: UserProfileRow }) {
           />
           <span className="hidden font-semibold tracking-tight lg:inline">Krileo</span>
         </Link>
-        <WorkspaceTabs />
+        <WorkspaceTabs role={user.access} />
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

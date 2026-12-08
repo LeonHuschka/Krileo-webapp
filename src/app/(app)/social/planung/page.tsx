@@ -139,7 +139,29 @@ export default async function PlanungPage({ searchParams }: { searchParams: { w?
           clientId={client.id}
         />
       ) : view === "team" ? (
-        <Glass className="overflow-x-auto p-0">
+        <>
+        <div className="space-y-3 md:hidden">
+          {days.map((d, n) => {
+            const list = items.filter((i) => i.shoot_due === d && members.some((m) => m.id === i.member_id));
+            return (
+              <Glass key={d} className={cn("p-3", d === today && "border-violet-400/40")}>
+                <div className={cn("mb-2 text-sm font-semibold", d === today && "text-violet-300")}>
+                  {WEEKDAYS[n]} {d.slice(8)}.{d.slice(5, 7)}. <span className="font-normal text-muted-foreground">· drehen bis</span>
+                </div>
+                {list.length ? (
+                  <div className="space-y-1.5">
+                    {list.map((i) => (
+                      <Chip key={i.id} item={i} tz={tz} showPublish member={members.find((m) => m.id === i.member_id)} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs text-muted-foreground">nichts zu drehen</div>
+                )}
+              </Glass>
+            );
+          })}
+        </div>
+        <Glass className="hidden overflow-x-auto p-0 md:block">
           <table className="w-full min-w-[900px] table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
@@ -190,8 +212,45 @@ export default async function PlanungPage({ searchParams }: { searchParams: { w?
             Jede Karte steht am Tag, an dem das Video gedreht und hochgeladen sein muss. Darunter: wann es gepostet wird.
           </p>
         </Glass>
+        </>
       ) : (
-        <Glass className="overflow-x-auto p-0">
+        <>
+        <div className="space-y-3 md:hidden">
+          {days.map((d, n) => (
+            <Glass key={d} className={cn("space-y-2 p-3", d === today && "border-violet-400/40")}>
+              <div className={cn("text-sm font-semibold", d === today && "text-violet-300")}>
+                {WEEKDAYS[n]} {d.slice(8)}.{d.slice(5, 7)}.
+              </div>
+              {(["reel", "story"] as ContentKind[]).map((kind) => {
+                const list = items.filter((i) => i.kind === kind && pubDay(i) === d);
+                return (
+                  <div key={kind} className="flex items-start gap-2">
+                    <div className="w-14 shrink-0 pt-1.5 text-xs text-muted-foreground">
+                      {KIND_LABEL[kind]}
+                      <div className="text-[10px]">{kind === "reel" ? client.reel_time : client.story_time}</div>
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      {list.map((i) => (
+                        <Chip key={i.id} item={i} tz={tz} member={members.find((m) => m.id === i.member_id)} />
+                      ))}
+                      {list.length === 0 && (
+                        <ActionForm action={createItem}>
+                          <input type="hidden" name="client_id" value={client.id} />
+                          <input type="hidden" name="day" value={d} />
+                          <input type="hidden" name="kind" value={kind} />
+                          <button className="w-full rounded-md border border-dashed border-red-400/30 py-2 text-xs text-red-300/80">
+                            frei · planen
+                          </button>
+                        </ActionForm>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </Glass>
+          ))}
+        </div>
+        <Glass className="hidden overflow-x-auto p-0 md:block">
           <table className="w-full min-w-[900px] table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
@@ -239,6 +298,7 @@ export default async function PlanungPage({ searchParams }: { searchParams: { w?
             </tbody>
           </table>
         </Glass>
+        </>
       )}
     </div>
   );
@@ -346,7 +406,33 @@ function PersonView({
         </div>
       </Glass>
 
-      <Glass className="overflow-x-auto p-0">
+      <div className="space-y-2 md:hidden">
+        {sorted.length === 0 && <Glass className="p-4 text-center text-sm text-muted-foreground">In diesem Zeitraum nichts geplant.</Glass>}
+        {sorted.map((i) => {
+          const pub = i.publish_at ? isoToLocal(i.publish_at, tz) : null;
+          const late = i.status === "geplant" && i.shoot_due && i.shoot_due < today;
+          return (
+            <Link key={i.id} href={`/social/video/${i.id}`} className="block">
+              <Glass className="space-y-1.5 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 font-medium">
+                    {i.kind === "story" ? "📸" : "🎬"} {i.title}
+                  </div>
+                  <StatusBadge status={i.status} />
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  <span className={cn(late && "font-medium text-red-400")}>
+                    Drehen bis {i.shoot_due ? dayShort(i.shoot_due) : "–"}
+                    {late && " · überfällig"}
+                  </span>
+                  {pub && ` · postet ${dayShort(pub.date)} ${pub.time}`}
+                </div>
+              </Glass>
+            </Link>
+          );
+        })}
+      </div>
+      <Glass className="hidden overflow-x-auto p-0 md:block">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>

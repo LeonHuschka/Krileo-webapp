@@ -21,7 +21,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { USER_ROLES } from "@/lib/constants";
-import { setMemberRole } from "@/app/(app)/team/actions";
+import { setMemberAccess, setMemberRole } from "@/app/(app)/team/actions";
 import type { UserProfileRow, UserRole } from "@/lib/types/database";
 
 function initials(name: string | null | undefined) {
@@ -58,13 +58,26 @@ export function MembersTable({
     });
   }
 
+  function changeAccess(id: string, access: "all" | "social") {
+    startTransition(async () => {
+      try {
+        await setMemberAccess(id, access);
+        toast.success("Zugriff aktualisiert");
+        router.refresh();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Fehler");
+      }
+    });
+  }
+
   return (
-    <div className="rounded-lg border border-border/50">
+    <div className="overflow-x-auto rounded-lg border border-border/50">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Mitglied</TableHead>
             <TableHead>Rolle</TableHead>
+            <TableHead>Zugriff</TableHead>
             <TableHead>Beigetreten</TableHead>
           </TableRow>
         </TableHeader>
@@ -112,6 +125,21 @@ export function MembersTable({
                   <Badge variant="secondary" className="capitalize">
                     {m.role}
                   </Badge>
+                )}
+              </TableCell>
+              <TableCell>
+                {canEdit && m.id !== currentUserId ? (
+                  <select
+                    value={m.access ?? "all"}
+                    disabled={pending}
+                    onChange={(e) => changeAccess(m.id, e.target.value as "all" | "social")}
+                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                  >
+                    <option value="all">Alles</option>
+                    <option value="social">Nur Social Media</option>
+                  </select>
+                ) : (
+                  <Badge variant="secondary">{m.access === "social" ? "Nur Social Media" : "Alles"}</Badge>
                 )}
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">

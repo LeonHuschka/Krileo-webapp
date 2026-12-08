@@ -230,7 +230,20 @@ export default async function SocialDashboard() {
         </Glass>
       </div>
 
-      <Glass className="overflow-x-auto p-0">
+      <Glass className="divide-y divide-white/5 p-0 md:hidden">
+        {team.map((t) => (
+          <Link key={t.m.id} href={`/social/planung?p=${t.m.id}`} className="block px-4 py-3">
+            <div className="font-medium">
+              {t.m.name} <span className="text-xs font-normal text-white/45">{t.m.area}</span>
+            </div>
+            <div className="mt-0.5 text-xs text-white/60">
+              {t.open} offen · <span className={cn(t.late && "text-rose-300")}>{t.late} überfällig</span> · {t.delivered} geliefert ·{" "}
+              {t.rate === null ? "–" : `${t.rate} %`} pünktlich
+            </div>
+          </Link>
+        ))}
+      </Glass>
+      <Glass className="hidden overflow-x-auto p-0 md:block">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="text-left text-xs text-white/50">
             <tr>

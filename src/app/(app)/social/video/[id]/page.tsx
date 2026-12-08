@@ -259,7 +259,7 @@ export default async function ContentItemPage({
 
       {tab === "videos" && (
         <div className="space-y-4">
-          <JobFiles item={item} member={member} uploads={uploads} edits={edits} token={client.va_token} lang="de" barBottom="bottom-[72px] md:bottom-4" />
+          <JobFiles item={item} member={member} uploads={uploads} edits={edits} token={client.va_token} lang="de" barBottom="bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4" />
           {["gedreht", "freigabe"].includes(item.status) && (
             <Glass className="max-w-xl">
               <h2 className="text-sm font-semibold">Nachdreh</h2>

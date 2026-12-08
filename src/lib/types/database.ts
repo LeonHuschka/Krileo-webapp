@@ -11,6 +11,8 @@ export type Json =
   | Json[];
 
 export type UserRole = "owner" | "admin" | "member";
+/** "social": only the Social Media workspace (migration 00032). */
+export type UserAccess = "all" | "social";
 
 export type OrderStatus =
   | "angebot"
@@ -132,6 +134,7 @@ export type Database = {
           full_name: string | null;
           avatar_url: string | null;
           role: UserRole;
+          access: UserAccess;
           created_at: string;
           updated_at: string;
         };
@@ -140,6 +143,7 @@ export type Database = {
           full_name?: string | null;
           avatar_url?: string | null;
           role?: UserRole;
+          access?: UserAccess;
           created_at?: string;
           updated_at?: string;
         };
@@ -148,6 +152,7 @@ export type Database = {
           full_name?: string | null;
           avatar_url?: string | null;
           role?: UserRole;
+          access?: UserAccess;
           created_at?: string;
           updated_at?: string;
         };

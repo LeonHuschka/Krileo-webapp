@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { MembersTable } from "@/components/team/members-table";
+import { InviteForm } from "@/components/team/invite-form";
 
 export const dynamic = "force-dynamic";
 
@@ -33,10 +34,7 @@ export default async function TeamPage() {
         canEdit={me?.role === "owner"}
         currentUserId={user!.id}
       />
-      <p className="text-xs text-muted-foreground">
-        Neue Mitglieder kommen über Signup dazu. Der erste registrierte User
-        wird automatisch Owner.
-      </p>
+      {me?.role === "owner" && <InviteForm />}
     </div>
   );
 }

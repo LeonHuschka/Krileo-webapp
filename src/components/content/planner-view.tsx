@@ -139,7 +139,7 @@ export function PlannerView({
             </div>
           </div>
           {sidebar.length === 0 && <p className="py-6 text-center text-xs text-white/50">Keine fertigen Schnitte offen.</p>}
-          <div className="grid max-h-[70vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
+          <div className="grid max-h-[40vh] grid-cols-2 gap-2 overflow-y-auto pr-1 md:max-h-[70vh]">
             {sidebar.map((r) => (
               <button
                 key={r.id}
@@ -207,7 +207,7 @@ export function PlannerView({
           </div>
 
           {view === "week" ? (
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-7">
               {days.map((d, i) => {
                 const entries = [
                   ...posts.filter((p) => p.day === d).map((p) => ({ t: p.time, post: p as PlannerPost | null, slot: null as FreeSlot | null })),
@@ -219,7 +219,7 @@ export function PlannerView({
                     key={d}
                     {...dropProps(d)}
                     className={cn(
-                      "min-h-[520px] space-y-1.5 rounded-xl border p-1.5",
+                      "space-y-1.5 rounded-xl border p-1.5 md:min-h-[520px]",
                       d === today ? "border-violet-400/50" : "border-white/5",
                       past && "opacity-60",
                       dragOver === `${d}|` && "bg-violet-500/10",
@@ -287,7 +287,7 @@ export function PlannerView({
                     key={d}
                     {...dropProps(d)}
                     className={cn(
-                      "min-h-[118px] rounded-xl border p-1.5",
+                      "min-h-[64px] rounded-xl border p-1 md:min-h-[118px] md:p-1.5",
                       d === today ? "border-violet-400/50" : "border-white/5",
                       d < today && "opacity-60",
                       dragOver === `${d}|` && "bg-violet-500/10",

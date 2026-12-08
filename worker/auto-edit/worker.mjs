@@ -10,6 +10,7 @@
  *
  *   node worker.mjs              run forever (launchd keeps it alive)
  *   node worker.mjs --once       one job at most, then exit
+ *   node worker.mjs --drain      all waiting jobs (max 6), then exit (GitHub Actions)
  *   node worker.mjs --deliver <editId> <file.mp4> [summary]
  *                                upload a finished file for a version (testing / hand cut)
  */
@@ -27,8 +28,9 @@ const POLL_MS = 30_000;
 const CLAUDE_TIMEOUT_MS = 80 * 60_000;
 const STALE_MIN = 100;
 
-// ── env (.env.local of the web app) ──
-for (const line of fs.readFileSync(path.join(APP, ".env.local"), "utf8").split("\n")) {
+// ── env (.env.local of the web app on the Mac; in GitHub Actions the secrets come as env) ──
+const ENV_FILE = path.join(APP, ".env.local");
+for (const line of fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, "utf8").split("\n") : []) {
   const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
 }
@@ -40,7 +42,10 @@ const db = createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("SUPABASE_SERVICE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+const CI = !!process.env.GITHUB_ACTIONS;
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19).replace("T", " "), ...a);
+/** Video titles stay out of public CI logs. */
+const label = (item) => (CI ? item.id.slice(0, 8) : `„${item.title}“`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── Google Drive (same OAuth connection as the web app, content_integrations) ──
@@ -147,8 +152,18 @@ function runClaude(cwd, prompt, logFile) {
         "Bash Read Write Edit Glob Grep WebSearch WebFetch",
         "--add-dir",
         HERE,
+        ...(process.env.AUTO_EDIT_MODEL ? ["--model", process.env.AUTO_EDIT_MODEL] : []),
       ],
-      { cwd, stdio: ["ignore", out, out], env: { ...process.env, PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr/local/bin` } },
+      {
+        cwd,
+        stdio: ["ignore", out, out],
+        env: {
+          ...process.env,
+          PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr/local/bin`,
+          WHISPER_PYTHON:
+            process.env.WHISPER_PYTHON ?? (fs.existsSync(path.join(HERE, ".venv/bin/python")) ? path.join(HERE, ".venv/bin/python") : "python3"),
+        },
+      },
     );
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
@@ -194,7 +209,7 @@ async function deliver(edit, item, file, summary) {
       finished_at: new Date().toISOString(),
     })
     .eq("id", edit.id);
-  log(`v${edit.version} von „${item.title}“ fertig → Drive ${f.id}`);
+  log(`v${edit.version} von ${label(item)} fertig`);
 }
 
 async function process1(edit) {
@@ -221,7 +236,7 @@ async function process1(edit) {
     const local = `take${String(i + 1).padStart(2, "0")}_${u.drive_file_id.slice(0, 8)}${ext.toLowerCase()}`;
     const dest = path.join(rawDir, local);
     if (!fs.existsSync(dest)) {
-      log(`lade ${u.name}`);
+      log(`lade Rohvideo ${i + 1}`);
       await download(u.drive_file_id, dest);
     }
     raws.push({ local: `raw/${local}` });
@@ -239,7 +254,7 @@ async function process1(edit) {
     `Deliver v${edit.version}/out/final.mp4 and v${edit.version}/out/summary.txt (German, 1–2 sentences).`,
     "Nobody can answer questions: decide yourself, check your result, then stop.",
   ].join("\n");
-  log(`Claude schneidet v${edit.version} von „${item.title}“ …`);
+  log(`Claude schneidet v${edit.version} von ${label(item)} …`);
   await runClaude(dir, prompt, path.join(vdir, "claude.log"));
   const out = path.join(vdir, "out", "final.mp4");
   if (!fs.existsSync(out)) throw new Error("Claude hat kein out/final.mp4 geliefert – siehe claude.log");
@@ -271,7 +286,7 @@ async function tick() {
   try {
     await process1(edit);
   } catch (e) {
-    log(`Fehler: ${e.message}`);
+    log(CI ? "Fehler (Details in der Webapp)" : `Fehler: ${e.message}`);
     await db
       .from("content_edits")
       .update({ status: "fehler", error: String(e.message).slice(0, 500), finished_at: new Date().toISOString() })
@@ -288,6 +303,11 @@ if (args[0] === "--deliver") {
   await deliver(edit, item, path.resolve(file), summary ?? null);
 } else if (args[0] === "--once") {
   if (!(await tick())) log("nichts zu tun");
+} else if (args[0] === "--drain") {
+  // GitHub Actions: work through the queue, then exit.
+  let n = 0;
+  while (n < 6 && (await tick())) n++;
+  log(n ? `${n} Schnitt(e) bearbeitet` : "nichts zu tun");
 } else {
   log(`Auto-Edit-Worker läuft (Jobs in ${JOBS})`);
   for (;;) {

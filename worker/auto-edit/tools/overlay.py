@@ -11,7 +11,10 @@ import os, subprocess, sys, glob
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, '..', 'assets', 'fonts')
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+import shutil
+CHROME = os.environ.get('CHROME_BIN') or next(
+    (c for c in ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', shutil.which('google-chrome') or '',
+                 shutil.which('chromium') or ''] if c and os.path.exists(c)), 'google-chrome')
 
 def font(family, file, extra=''):
     return f"@font-face{{font-family:{family};src:url('file://{os.path.abspath(os.path.join(FONTS, file))}');{extra}}}"
@@ -50,7 +53,7 @@ def render(path):
     full = path[:-5] + '.full.html'
     open(full, 'w', encoding='utf-8').write(body)
     png = path[:-5] + '.png'
-    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
+    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--allow-file-access-from-files',
                     '--default-background-color=00000000', '--window-size=1080,1920', f'--screenshot={png}',
                     'file://' + os.path.abspath(full)], capture_output=True, check=True)
     os.remove(full)

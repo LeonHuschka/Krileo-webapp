@@ -19,6 +19,8 @@ must be postable as-is, so check it before you stop.
   what the reel does, or for a revision what you changed. No markdown.
 
 Work inside `v<N>/` (create subfolders as you like). Never touch `raw/`.
+Never print the transcript, the brief or other job text in your final answer:
+the run log may be public. Your final answer is one line: done or the reason it failed.
 
 ## House style (Leon's reference cut, binding)
 
@@ -68,8 +70,9 @@ TikTok-style edit with constant effects (too wild).
 
 ## Pipeline (tools are in this recipe's folder)
 
-1. **Transcribe** with word timestamps (Apple Silicon, local):
-   `<recipe>/.venv/bin/python <recipe>/tools/transcribe.py raw v<N>/transcript.json "Balance Oase, Metzingen, <names and terms from JOB.md>"`
+1. **Transcribe** with word timestamps (`$WHISPER_PYTHON` is the Python with
+   Whisper installed; on the Mac `<recipe>/.venv/bin/python`):
+   `$WHISPER_PYTHON <recipe>/tools/transcribe.py raw v<N>/transcript.json "Balance Oase, Metzingen, <names and terms from JOB.md>"`
    Read the text, pick the best take(s), decide the cut list.
 2. **Plan** the reel in `v<N>/plan.md` (5–15 lines): segments with in/out
    times, the B-roll moment, each sticker with its trigger word and time,

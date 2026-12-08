@@ -1,0 +1,65 @@
+# Claude cuts the reels: every 10 minutes this looks for cut versions in
+# 'wartet' (content_edits) and, if there are any, runs worker/auto-edit
+# (Claude Code + ffmpeg + Whisper + Chrome) on a GitHub runner.
+# The repo is public, so the logs stay minimal: no titles, no transcripts.
+name: Auto-Edit
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: auto-edit
+  cancel-in-progress: false
+
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      AUTO_EDIT_DIR: ${{ github.workspace }}/../jobs
+    steps:
+      - name: Anything to cut?
+        id: queue
+        run: |
+          n=$(curl -sf "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/content_edits?status=eq.wartet&select=id" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" | jq length)
+          echo "waiting=$n" >> "$GITHUB_OUTPUT"
+          echo "Wartende Schnitte: $n"
+
+      - if: steps.queue.outputs.waiting != '0'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: worker/auto-edit
+
+      - if: steps.queue.outputs.waiting != '0'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - if: steps.queue.outputs.waiting != '0'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-large-v3-turbo
+
+      - name: Tools
+        if: steps.queue.outputs.waiting != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q faster-whisper
+          npm install -g -s @anthropic-ai/claude-code
+          cd worker/auto-edit && npm install -s
+          echo "WHISPER_PYTHON=$(which python3)" >> "$GITHUB_ENV"
+          echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
+
+      - name: Cut
+        if: steps.queue.outputs.waiting != '0'
+        run: node worker/auto-edit/worker.mjs --drain

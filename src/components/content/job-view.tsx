@@ -1,10 +1,11 @@
 import { AssetGallery, DownloadAll, DropZone } from "@/components/content/asset-panel";
 import { EditNotes } from "@/components/content/edit-notes";
+import { EditorOutput } from "@/components/content/editor-output";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
 import { EDITOR_CHECKLIST_EN } from "@/lib/content/brand";
 import { QuotedText } from "@/components/content/quoted-text";
 import { isoToLocal } from "@/lib/content/time";
-import type { ContentClient, ContentInspo, ContentItem, ContentMember, ContentUpload } from "@/lib/content/types";
+import type { ContentClient, ContentEdit, ContentInspo, ContentItem, ContentMember, ContentUpload } from "@/lib/content/types";
 import { STATUS_LABEL } from "@/lib/content/types";
 
 type Lang = "de" | "en";
@@ -89,71 +90,94 @@ export function InspoPanel({
   );
 }
 
-/** Raw takes (download for CapCut) next to the final cuts (drop zone). */
+/**
+ * Step 1 Claude's cut (Editor Output: approve or edit notes), step 2 the
+ * approved final cuts, then the raw takes.
+ */
 export function JobFiles({
   item,
   member,
   uploads,
+  edits,
   token,
   lang,
+  barBottom,
 }: {
   item: ContentItem;
   member: ContentMember | null;
   uploads: ContentUpload[];
+  edits: ContentEdit[];
   token: string;
   lang: Lang;
+  barBottom?: string;
 }) {
   const de = lang === "de";
   const raws = uploads.filter((u) => u.kind === "raw");
   const cuts = uploads.filter((u) => u.kind === "cut");
   const canEditCuts = ["gedreht", "freigabe"].includes(item.status);
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <section className="glass-card space-y-3 rounded-3xl p-5">
-        <div className="flex items-start justify-between gap-2">
+    <div className="space-y-4">
+      <EditorOutput token={token} itemId={item.id} status={item.status} edits={edits} rawCount={raws.length} lang={lang} barBottom={barBottom} />
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="glass-card space-y-3 rounded-3xl p-4 sm:p-5">
           <div>
             <h2 className="font-semibold">
-              {de ? "Rohvideos" : "Raw takes"} ({raws.length})
+              {de ? "Fertige Schnitte" : "Final cuts"} ({cuts.length})
             </h2>
             <p className="text-xs text-white/50">
-              {de ? `Alles, was ${member?.name ?? "das Team"} gedreht hat` : `All takes ${member?.name ?? "the team"} shot for this video`}
+              {de ? "Approved – der neueste wird gepostet" : "Approved – the newest one gets posted"}
             </p>
           </div>
-          <DownloadAll uploads={raws} token={token} title={item.title} lang={lang} />
-        </div>
-        {raws.length === 0 && (
-          <p className="rounded-xl border border-dashed border-white/15 py-8 text-center text-sm text-white/50">
-            {de ? "Noch nichts hochgeladen" : "No takes yet"}
-          </p>
-        )}
-        <AssetGallery uploads={raws} token={token} itemId={item.id} canDelete={false} lang={lang} />
-        {item.drive_folder_url && (
-          <a href={item.drive_folder_url} target="_blank" rel="noreferrer" className="inline-block text-xs text-white/50 underline">
-            {de ? "Drive-Ordner öffnen" : "Open Drive folder"}
-          </a>
-        )}
-      </section>
+          {cuts.length === 0 && (
+            <p className="rounded-xl border border-dashed border-white/15 py-6 text-center text-sm text-white/50">
+              {de ? "Noch nichts approved" : "Nothing approved yet"}
+            </p>
+          )}
+          <AssetGallery uploads={[...cuts].reverse()} token={token} itemId={item.id} canDelete={canEditCuts} lang={lang} />
+          {canEditCuts && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-xs text-white/50">
+                {de ? "Eigenen Schnitt hochladen (statt Claude)" : "Upload your own cut instead"}
+              </summary>
+              <div className="mt-2">
+                <DropZone
+                  role="va"
+                  token={token}
+                  itemId={item.id}
+                  lang={lang}
+                  label={de ? "Fertigen Schnitt hier ablegen oder tippen" : "Drop the Instagram cut here or tap"}
+                />
+              </div>
+            </details>
+          )}
+        </section>
 
-      <section className="glass-card space-y-3 rounded-3xl p-5">
-        <div>
-          <h2 className="font-semibold">
-            {de ? "Fertige Schnitte" : "Final cuts"} ({cuts.length})
-          </h2>
-          <p className="text-xs text-white/50">
-            {de ? "Fertigen Schnitt hochladen – der neueste wird gepostet" : "Upload the finished cut(s) – the newest one gets posted"}
-          </p>
-        </div>
-        {canEditCuts && (
-          <DropZone
-            role="va"
-            token={token}
-            itemId={item.id}
-            lang={lang}
-            label={de ? "Fertige Schnitte hier ablegen oder klicken" : "Drop the Instagram cuts here or click"}
-          />
-        )}
-        <AssetGallery uploads={[...cuts].reverse()} token={token} itemId={item.id} canDelete={canEditCuts} lang={lang} />
-      </section>
+        <section className="glass-card space-y-3 rounded-3xl p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">
+                {de ? "Rohvideos" : "Raw takes"} ({raws.length})
+              </h2>
+              <p className="text-xs text-white/50">
+                {de ? `Alles, was ${member?.name ?? "das Team"} gedreht hat` : `All takes ${member?.name ?? "the team"} shot for this video`}
+              </p>
+            </div>
+            <DownloadAll uploads={raws} token={token} title={item.title} lang={lang} />
+          </div>
+          {raws.length === 0 && (
+            <p className="rounded-xl border border-dashed border-white/15 py-8 text-center text-sm text-white/50">
+              {de ? "Noch nichts hochgeladen" : "No takes yet"}
+            </p>
+          )}
+          <AssetGallery uploads={raws} token={token} itemId={item.id} canDelete={false} lang={lang} />
+          {item.drive_folder_url && (
+            <a href={item.drive_folder_url} target="_blank" rel="noreferrer" className="inline-block text-xs text-white/50 underline">
+              {de ? "Drive-Ordner öffnen" : "Open Drive folder"}
+            </a>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -168,6 +192,7 @@ export function JobView({
   member,
   inspo,
   uploads,
+  edits,
   token,
   lang,
 }: {
@@ -176,6 +201,7 @@ export function JobView({
   member: ContentMember | null;
   inspo: ContentInspo | null;
   uploads: ContentUpload[];
+  edits: ContentEdit[];
   token: string;
   lang: Lang;
 }) {
@@ -192,7 +218,11 @@ export function JobView({
       <section className="glass-card space-y-3 rounded-3xl p-5">
         <h1 className="text-2xl font-semibold">{item.title}</h1>
         <div className="flex flex-wrap gap-1.5">
-          <Chip className={TINT[item.status]}>{de ? STATUS_LABEL[item.status] : STATUS_EN[item.status]}</Chip>
+          {item.status === "gedreht" && edits.some((e) => e.status === "fertig") ? (
+            <Chip className={TINT.freigabe}>{de ? "Wartet auf Approve" : "Needs approval"}</Chip>
+          ) : (
+            <Chip className={TINT[item.status]}>{de ? STATUS_LABEL[item.status] : STATUS_EN[item.status]}</Chip>
+          )}
           <Chip>{item.kind === "story" ? "Story" : "Reel"}</Chip>
           {member && <Chip>🎥 {member.name}</Chip>}
           {item.publish_at && (
@@ -207,6 +237,8 @@ export function JobView({
           </p>
         )}
       </section>
+
+      <JobFiles item={item} member={member} uploads={uploads} edits={edits} token={token} lang={lang} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="glass-card space-y-4 rounded-3xl p-5">
@@ -240,7 +272,6 @@ export function JobView({
         </div>
       </div>
 
-      <JobFiles item={item} member={member} uploads={uploads} token={token} lang={lang} />
     </div>
   );
 }

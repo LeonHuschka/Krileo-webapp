@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/content/action-form";
 import { CaptionField } from "@/components/content/caption-field";
 import { InspoPanel, JobFiles, JobRequest } from "@/components/content/job-view";
 import { contentDb, getItem } from "@/lib/content/db";
+import { loadEdits } from "@/lib/content/edits";
 import { dayLong, isoToLocal, todayIn } from "@/lib/content/time";
 import type {
   ContentClient,
@@ -90,7 +91,7 @@ export default async function ContentItemPage({
   const item = await getItem(params.id);
   if (!item) notFound();
   const db = contentDb();
-  const [{ data: c }, { data: mem }, { data: fmts }, { data: ups }, { data: inspo }] = await Promise.all([
+  const [{ data: c }, { data: mem }, { data: fmts }, { data: ups }, { data: inspo }, edits] = await Promise.all([
     db.from("content_clients").select("*").eq("id", item.client_id).single<ContentClient>(),
     db.from("content_members").select("*").eq("client_id", item.client_id).order("position"),
     db.from("content_formats").select("*").eq("client_id", item.client_id).order("name"),
@@ -98,6 +99,7 @@ export default async function ContentItemPage({
     item.inspo_id
       ? db.from("content_inspo").select("*").eq("id", item.inspo_id).maybeSingle<ContentInspo>()
       : Promise.resolve({ data: null }),
+    loadEdits(item.id),
   ]);
   const client = c!;
   const tz = client.timezone;
@@ -116,9 +118,15 @@ export default async function ContentItemPage({
 
   return (
     <div className="space-y-5 p-4 md:p-6">
-      <Link href="/social/planung" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
-        <ChevronLeft className="h-4 w-4" /> Wochenplanung
-      </Link>
+      {["gedreht", "freigabe"].includes(item.status) ? (
+        <Link href="/social/editing" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
+          <ChevronLeft className="h-4 w-4" /> Editing
+        </Link>
+      ) : (
+        <Link href="/social/planung" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
+          <ChevronLeft className="h-4 w-4" /> Wochenplanung
+        </Link>
+      )}
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
@@ -251,7 +259,7 @@ export default async function ContentItemPage({
 
       {tab === "videos" && (
         <div className="space-y-4">
-          <JobFiles item={item} member={member} uploads={uploads} token={client.va_token} lang="de" />
+          <JobFiles item={item} member={member} uploads={uploads} edits={edits} token={client.va_token} lang="de" barBottom="bottom-[72px] md:bottom-4" />
           {["gedreht", "freigabe"].includes(item.status) && (
             <Glass className="max-w-xl">
               <h2 className="text-sm font-semibold">Nachdreh</h2>

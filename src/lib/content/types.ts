@@ -212,6 +212,27 @@ export type ContentUpload = {
   created_at: string;
 };
 
+/** One version of Claude's automatic cut of a video (migration 00031). */
+export type EditStatus = "wartet" | "laeuft" | "fertig" | "fehler";
+export type ContentEdit = {
+  id: string;
+  item_id: string;
+  version: number;
+  status: EditStatus;
+  notes: string | null;
+  requested_by: string | null;
+  drive_file_id: string | null;
+  name: string | null;
+  size: number | null;
+  summary: string | null;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  created_at: string;
+};
+
 /** One shot of a video: who makes it, what to film, what to say, text on screen. */
 export type ShotOwner = "member" | "cutter" | "archiv";
 export type Shot = {

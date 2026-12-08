@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect";
 import { contentDb, getItem, newToken, requireAdmin } from "@/lib/content/db";
 import { disconnectDrive, ensureRootFolder, shareFolder } from "@/lib/content/drive";
+import { queueEdit } from "@/lib/content/edits";
 import { connectWithToken } from "@/lib/content/instagram";
 import { autofill, itemFromFormat } from "@/lib/content/planning";
 import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
@@ -369,13 +370,15 @@ export async function unscheduleItem(fd: FormData): Promise<ActionResult> {
 
 export async function sendBackToVa(fd: FormData): Promise<ActionResult> {
   return run(async () => {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const note = str(fd, "note");
     if (!note) throw new Error("Bitte kurz schreiben, was geändert werden soll");
     await contentDb()
       .from("content_items")
       .update({ status: "gedreht", note_va: note, legal_checked: false })
       .eq("id", str(fd, "id"));
+    // Claude cuts a new version with the same note.
+    await queueEdit(str(fd, "id"), note, admin.email);
     refresh();
   });
 }

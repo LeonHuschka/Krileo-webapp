@@ -25,6 +25,7 @@ export default async function VaJobPage({ params }: { params: { token: string; i
           member={job.member}
           inspo={job.inspo}
           uploads={job.uploads}
+          edits={job.edits}
           token={params.token}
           lang="en"
         />

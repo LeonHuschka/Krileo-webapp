@@ -37,3 +37,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# auto-edit worker
+/worker/auto-edit/.venv
+/worker/auto-edit/node_modules

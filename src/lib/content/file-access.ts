@@ -11,12 +11,23 @@ import { createClient } from "@/lib/supabase/server";
 export async function canAccessFile(fileId: string, token: string | null): Promise<boolean> {
   if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) return false;
   const db = contentDb();
-  const { data: up } = await db
+  const { data: upload } = await db
     .from("content_uploads")
     .select("item_id")
     .eq("drive_file_id", fileId)
     .limit(1)
     .maybeSingle<{ item_id: string }>();
+  // Claude's cut versions live in content_edits until one is approved.
+  const up =
+    upload ??
+    (
+      await db
+        .from("content_edits")
+        .select("item_id")
+        .eq("drive_file_id", fileId)
+        .limit(1)
+        .maybeSingle<{ item_id: string }>()
+    ).data;
   if (!up) return false;
   const { data: item } = await db
     .from("content_items")

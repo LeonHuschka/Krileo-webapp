@@ -1,6 +1,8 @@
-# Claude cuts the reels: every 10 minutes this looks for cut versions in
-# 'wartet' (content_edits) and, if there are any, runs worker/auto-edit
-# (Claude Code + ffmpeg + Whisper + Chrome) on a GitHub runner.
+# Claude cuts the reels: every 10 minutes this asks the web app whether cut
+# versions are waiting and, if so, runs worker/auto-edit/cloud.mjs (Claude
+# Code + ffmpeg + Whisper + Chrome) on a GitHub runner.
+# No secrets here: the runner proves itself to the web app with GitHub's
+# OIDC token; keys (Drive, database, Anthropic) never leave the web app.
 # The repo is public, so the logs stay minimal: no titles, no transcripts.
 name: Auto-Edit
 
@@ -8,6 +10,10 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
 
 concurrency:
   group: auto-edit
@@ -18,24 +24,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-      GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-      AUTO_EDIT_DIR: ${{ github.workspace }}/../jobs
+      WORKER_API: https://krileo-webapp.vercel.app/api/worker
     steps:
       - name: Anything to cut?
         id: queue
         run: |
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "Secrets fehlen noch – nichts zu tun"; echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          n=$(curl -sf "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/content_edits?status=eq.wartet&select=id" \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" | jq length)
-          echo "waiting=$n" >> "$GITHUB_OUTPUT"
-          echo "Wartende Schnitte: $n"
+          tok=$(curl -sf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=krileo-auto-edit" | jq -r .value)
+          n=$(curl -sf -X POST -H "Authorization: Bearer $tok" "$WORKER_API/pending" | jq -r .waiting || echo 0)
+          echo "waiting=${n:-0}" >> "$GITHUB_OUTPUT"
+          echo "Wartende Schnitte: ${n:-0}"
 
       - if: steps.queue.outputs.waiting != '0'
         uses: actions/checkout@v4
@@ -59,10 +57,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -q faster-whisper
           npm install -g -s @anthropic-ai/claude-code
-          cd worker/auto-edit && npm install -s
           echo "WHISPER_PYTHON=$(which python3)" >> "$GITHUB_ENV"
           echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
 
       - name: Cut
         if: steps.queue.outputs.waiting != '0'
-        run: node worker/auto-edit/worker.mjs --drain
+        run: node worker/auto-edit/cloud.mjs

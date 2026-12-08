@@ -18,6 +18,8 @@ const MACHINE_ROUTES = [
   // Video preview images: checks login or link token itself.
   "/api/content/thumb",
   "/api/content/file",
+  // Auto-edit runner (GitHub Actions): GitHub OIDC token, then a session pass.
+  "/api/worker",
 ];
 
 export async function updateSession(request: NextRequest) {

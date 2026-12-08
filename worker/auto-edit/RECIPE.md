@@ -19,6 +19,8 @@ must be postable as-is, so check it before you stop.
   what the reel does, or for a revision what you changed. No markdown.
 
 Work inside `v<N>/` (create subfolders as you like). Never touch `raw/`.
+Before you look at any image (stock photo, frame, contact sheet), shrink a copy to at
+most 640 px on the long side and read that copy: large images make the run fail.
 Never print the transcript, the brief or other job text in your final answer:
 the run log may be public. Your final answer is one line: done or the reason it failed.
 

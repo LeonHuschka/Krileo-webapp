@@ -29,6 +29,9 @@ jobs:
       - name: Anything to cut?
         id: queue
         run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "Secrets fehlen noch – nichts zu tun"; echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           n=$(curl -sf "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/content_edits?status=eq.wartet&select=id" \
             -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" | jq length)
           echo "waiting=$n" >> "$GITHUB_OUTPUT"

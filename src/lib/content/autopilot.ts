@@ -267,13 +267,44 @@ async function freePostDay(c: ContentClient, from: string, also: string[]): Prom
 
 export type RefillResult = { member: string; open: number; added: string[]; errors: string[]; checks: string[]; preview?: IdeaOut[] };
 
-/** On/off per client (content_integrations "autopilot:<client id>"); off until switched on. */
+/**
+ * Per client (content_integrations "autopilot:<client id>"):
+ *  auto    – checked ideas go straight to the women as requests
+ *  manuell – the agents still write and check, but the ideas wait under
+ *            Ideen → Zum Prüfen until Leon adapts and approves them
+ *  aus     – nothing runs
+ */
+export type AutopilotMode = "auto" | "manuell" | "aus";
+
+export async function autopilotMode(clientId: string): Promise<AutopilotMode> {
+  const cfg = await getKv<{ on?: boolean; mode?: string }>(`autopilot:${clientId}`);
+  if (cfg?.on !== true) return "aus";
+  return cfg.mode === "manuell" ? "manuell" : "auto";
+}
+
 export async function autopilotOn(clientId: string): Promise<boolean> {
-  return (await getKv<{ on?: boolean }>(`autopilot:${clientId}`))?.on === true;
+  return (await autopilotMode(clientId)) !== "aus";
+}
+
+export async function setAutopilotMode(clientId: string, mode: AutopilotMode): Promise<void> {
+  await setKv(`autopilot:${clientId}`, { on: mode !== "aus", mode: mode === "aus" ? "auto" : mode });
 }
 
 export async function setAutopilot(clientId: string, on: boolean): Promise<void> {
-  await setKv(`autopilot:${clientId}`, { on });
+  const mode = await autopilotMode(clientId);
+  await setAutopilotMode(clientId, on ? (mode === "aus" ? "auto" : mode) : "aus");
+}
+
+/** Her requests still to film, plus (manual mode) her ideas waiting for approval. */
+async function inFlight(clientId: string, memberId: string, mode: AutopilotMode): Promise<number> {
+  const db = contentDb();
+  const [{ count: open }, { count: waiting }] = await Promise.all([
+    db.from("content_items").select("id", { count: "exact", head: true }).eq("member_id", memberId).eq("status", "geplant"),
+    mode === "manuell"
+      ? db.from("content_ideas").select("id", { count: "exact", head: true }).eq("client_id", clientId).eq("member_id", memberId).eq("status", "neu")
+      : Promise.resolve({ count: 0 }),
+  ]);
+  return (open ?? 0) + (waiting ?? 0);
 }
 
 /**
@@ -289,16 +320,10 @@ export async function refillMember(
   const db = contentDb();
   const started = Date.now();
   const result: RefillResult = { member: member.name, open: 0, added: [], errors: [], checks: [] };
-  const openNow = async () => {
-    const { count } = await db
-      .from("content_items")
-      .select("id", { count: "exact", head: true })
-      .eq("member_id", member.id)
-      .eq("status", "geplant");
-    return count ?? 0;
-  };
+  const mode = await autopilotMode(c.id);
+  const openNow = () => inFlight(c.id, member.id, mode);
   result.open = await openNow();
-  if (!dry && !(await autopilotOn(c.id))) {
+  if (!dry && mode === "aus") {
     result.errors.push("Autopilot ist aus");
     return result;
   }
@@ -363,6 +388,11 @@ export async function refillMember(
           result.errors.push(`${n.name}: ${error?.message ?? "Idee speichern fehlgeschlagen"}`);
           break;
         }
+        if (mode === "manuell") {
+          // Waits under Ideen → Zum Prüfen; on approval it gets the same goal (Friday next week).
+          result.added.push(`${saved.title} (zum Prüfen)`);
+          continue;
+        }
         const post = await freePostDay(c, addDays(due, Math.max(1, c.shoot_lead_days || 2)), postDays);
         postDays.push(post);
         await ideaToRequest(saved, { shootDue: due, publishDay: post });
@@ -385,16 +415,17 @@ export async function refillMember(
  */
 export async function refillQueues(c: ContentClient): Promise<string[][]> {
   const db = contentDb();
-  const [{ data: mRows }, { data: nRows }, { data: open }] = await Promise.all([
+  const mode = await autopilotMode(c.id);
+  if (mode === "aus") return [];
+  const [{ data: mRows }, { data: nRows }] = await Promise.all([
     db.from("content_members").select("*").eq("client_id", c.id).eq("active", true).order("position"),
     db.from("content_niches").select("*").eq("client_id", c.id).order("position"),
-    db.from("content_items").select("member_id").eq("client_id", c.id).eq("status", "geplant"),
   ]);
   const members = (mRows ?? []) as ContentMember[];
   const niches = (nRows ?? []) as ContentNiche[];
-  const count = (id: string) => ((open ?? []) as { member_id: string | null }[]).filter((o) => o.member_id === id).length;
   const groups = new Map<string, string[]>();
-  for (const m of members.filter((x) => count(x.id) < OPEN_PER_MEMBER)) {
+  for (const m of members) {
+    if ((await inFlight(c.id, m.id, mode)) >= OPEN_PER_MEMBER) continue;
     const key = niches.find((n) => membersFor(n, members).some((x) => x.id === m.id))?.id ?? m.id;
     groups.set(key, [...(groups.get(key) ?? []), m.id]);
   }

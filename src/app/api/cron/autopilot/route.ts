@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { contentDb, listClients } from "@/lib/content/db";
-import { autopilotOn, refillMember, refillQueues, setAutopilot, trendRadar } from "@/lib/content/autopilot";
+import { autopilotMode, autopilotOn, refillMember, refillQueues, setAutopilot, setAutopilotMode, trendRadar, type AutopilotMode } from "@/lib/content/autopilot";
 import { kickAutopilot } from "@/lib/content/autopilot-kick";
 import type { ContentClient, ContentMember } from "@/lib/content/types";
 
@@ -12,6 +12,7 @@ import type { ContentClient, ContentMember } from "@/lib/content/types";
  *         {memberId, dry: true}: write and check ideas, save nothing (test).
  *         {clientId, radar: true}: refresh and return the trend radar.
  *         {clientId, on: true|false}: switch the autopilot on or off.
+ *         {clientId, mode: "auto"|"manuell"|"aus"}: set the mode.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -47,13 +48,15 @@ export async function POST(req: NextRequest) {
     dry?: boolean;
     radar?: boolean;
     on?: boolean;
+    mode?: AutopilotMode;
   };
   const { memberId } = body;
   if (body.clientId) {
     const { data: c } = await contentDb().from("content_clients").select("*").eq("id", body.clientId).single<ContentClient>();
     if (!c) return NextResponse.json({ error: "kein Kunde" }, { status: 404 });
     if (typeof body.on === "boolean") await setAutopilot(c.id, body.on);
-    return NextResponse.json({ on: await autopilotOn(c.id), radar: body.radar ? await trendRadar(c, { fresh: true }) : undefined });
+    if (body.mode && ["auto", "manuell", "aus"].includes(body.mode)) await setAutopilotMode(c.id, body.mode);
+    return NextResponse.json({ mode: await autopilotMode(c.id), radar: body.radar ? await trendRadar(c, { fresh: true }) : undefined });
   }
   if (!memberId) return NextResponse.json({ error: "memberId fehlt" }, { status: 400 });
   const db = contentDb();

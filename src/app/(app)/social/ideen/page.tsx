@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { QuotedText } from "@/components/content/quoted-text";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
+import { autopilotMode, dueNextWeek } from "@/lib/content/autopilot";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
-import { daysUntil } from "@/lib/content/time";
+import { daysUntil, todayIn } from "@/lib/content/time";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { approveIdea, createOwnIdea, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
+import { approveIdea, createOwnIdea, setAutopilotAction, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
 import { NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -35,13 +36,15 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
   }
   const tab = (TABS.find((t) => t.key === searchParams.s)?.key ?? "neu") as IdeaStatus;
   const db = contentDb();
-  const [{ data: nRows }, { data: mRows }, { data: iRows }, { data: openRows }] = await Promise.all([
+  const [{ data: nRows }, { data: mRows }, { data: iRows }, { data: openRows }, mode] = await Promise.all([
     db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
     db.from("content_members").select("*").eq("client_id", client.id),
     db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
     // What lies in each woman's "Meine Videos" right now: shoot jobs not yet sent to the editor.
     db.from("content_items").select("member_id, shoot_due").eq("client_id", client.id).eq("status", "geplant"),
+    autopilotMode(client.id),
   ]);
+  const goal = dueNextWeek(todayIn(client.timezone)).split("-").reverse().slice(0, 2).join(".") + ".";
   const open = (openRows ?? []) as { member_id: string | null; shoot_due: string | null }[];
   const niches = (nRows ?? []) as ContentNiche[];
   const members = (mRows ?? []) as ContentMember[];
@@ -75,6 +78,41 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           </Button>
         </ActionForm>
       </PageHeader>
+
+      <div className="glass-card flex flex-col gap-3 rounded-2xl p-3 md:flex-row md:items-center md:justify-between">
+        <div className="text-sm">
+          <p className="font-semibold text-white">
+            Autopilot:{" "}
+            <span className={mode === "auto" ? "text-emerald-300" : mode === "manuell" ? "text-amber-300" : "text-white/50"}>
+              {mode === "auto" ? "Auto" : mode === "manuell" ? "Manuell" : "Aus"}
+            </span>
+          </p>
+          <p className="text-xs text-white/55">
+            {mode === "auto"
+              ? `Jede hat immer 2 offene Drehaufträge. Lädt sie hoch, schreiben die Agenten sofort neue, geprüfte Ideen direkt als Auftrag zu ihr (Ziel: Fr ${goal}).`
+              : mode === "manuell"
+                ? `Die Agenten schreiben und prüfen weiter, aber die Ideen warten hier unter „Zum Prüfen“. Du passt sie an und gibst frei; dann landen sie bei ihr (Ziel: Fr ${goal}).`
+                : "Es werden keine neuen Aufträge automatisch geschrieben."}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-1 rounded-full bg-white/5 p-1">
+          {(["auto", "manuell"] as const).map((m) => (
+            <ActionForm key={m} action={setAutopilotAction} success={m === "auto" ? "Autopilot auf Auto" : "Autopilot auf Manuell"}>
+              <input type="hidden" name="client_id" value={client.id} />
+              <input type="hidden" name="mode" value={m} />
+              <button
+                disabled={mode === m}
+                className={cn(
+                  "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                  mode === m ? (m === "auto" ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : "text-white/70 hover:bg-white/10",
+                )}
+              >
+                {m === "auto" ? "Auto" : "Manuell"}
+              </button>
+            </ActionForm>
+          ))}
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="mr-1 text-white/50">Offen bei den Mädels:</span>

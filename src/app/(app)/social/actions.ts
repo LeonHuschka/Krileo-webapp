@@ -13,6 +13,8 @@ import { localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
 import { englishNotes, fillIdeas, ideaFromText, rewriteIdea } from "@/lib/content/ideas";
 import { ideaToRequest } from "@/lib/content/requests";
+import { autopilotMode, dueNextWeek, refillQueues, setAutopilotMode, type AutopilotMode } from "@/lib/content/autopilot";
+import { kickAutopilot } from "@/lib/content/autopilot-kick";
 import { guideEmbed } from "@/lib/content/team-guide";
 import { embedUrl } from "@/components/content/reel";
 import type {
@@ -891,7 +893,25 @@ export async function createOwnIdea(fd: FormData): Promise<ActionResult> {
 export async function approveIdea(fd: FormData): Promise<ActionResult> {
   return run(async () => {
     await requireAdmin();
-    await approve(await ideaById(str(fd, "id")), null);
+    const idea = await ideaById(str(fd, "id"));
+    const client = await clientById(idea.client_id);
+    // While the autopilot runs, every request has the same goal: Friday next week.
+    const due = (await autopilotMode(client.id)) !== "aus" ? dueNextWeek(todayIn(client.timezone)) : null;
+    await approve(idea, due);
+    refresh();
+  });
+}
+
+/** Autopilot: auto (ideas go straight to the women) or manuell (Leon checks and approves first). */
+export async function setAutopilotAction(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const client = await clientById(str(fd, "client_id"));
+    const mode = str(fd, "mode") as AutopilotMode;
+    if (!["auto", "manuell", "aus"].includes(mode)) throw new Error("Ungültiger Modus");
+    await setAutopilotMode(client.id, mode);
+    // Fill gaps right away in the new mode (each woman runs in her own function).
+    for (const [first, ...rest] of await refillQueues(client)) void kickAutopilot(first, rest);
     refresh();
   });
 }

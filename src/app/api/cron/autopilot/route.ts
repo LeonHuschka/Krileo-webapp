@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { contentDb, listClients } from "@/lib/content/db";
-import { autopilotOn, refillClient, refillMember, setAutopilot, trendRadar } from "@/lib/content/autopilot";
+import { autopilotOn, refillMember, refillQueues, setAutopilot, trendRadar } from "@/lib/content/autopilot";
+import { kickAutopilot } from "@/lib/content/autopilot-kick";
 import type { ContentClient, ContentMember } from "@/lib/content/types";
 
 /**
@@ -24,14 +25,29 @@ export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const out: Record<string, unknown> = {};
   for (const client of await listClients()) {
-    out[client.slug] = await refillClient(client, { fresh: true }).catch((e) => ({ error: String(e) }));
+    await trendRadar(client, { fresh: true }).catch(() => "");
+    if (!(await autopilotOn(client.id))) {
+      out[client.slug] = "aus";
+      continue;
+    }
+    const queues = await refillQueues(client);
+    // Each woman gets her own run; a queue passes on to the next one when done.
+    for (const [first, ...rest] of queues) void kickAutopilot(first, rest);
+    out[client.slug] = queues;
   }
   return NextResponse.json(out);
 }
 
 export async function POST(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const body = (await req.json().catch(() => ({}))) as { memberId?: string; clientId?: string; dry?: boolean; radar?: boolean; on?: boolean };
+  const body = (await req.json().catch(() => ({}))) as {
+    memberId?: string;
+    then?: string[];
+    clientId?: string;
+    dry?: boolean;
+    radar?: boolean;
+    on?: boolean;
+  };
   const { memberId } = body;
   if (body.clientId) {
     const { data: c } = await contentDb().from("content_clients").select("*").eq("id", body.clientId).single<ContentClient>();
@@ -45,5 +61,8 @@ export async function POST(req: NextRequest) {
   if (!member) return NextResponse.json({ error: "unbekannt" }, { status: 404 });
   const { data: client } = await db.from("content_clients").select("*").eq("id", member.client_id).single<ContentClient>();
   if (!client) return NextResponse.json({ error: "kein Kunde" }, { status: 404 });
-  return NextResponse.json(await refillMember(client, member, { dry: body.dry === true }));
+  const res = await refillMember(client, member, { dry: body.dry === true });
+  const [next, ...rest] = body.then ?? [];
+  if (next && !body.dry) void kickAutopilot(next, rest);
+  return NextResponse.json(res);
 }

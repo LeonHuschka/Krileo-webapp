@@ -8,13 +8,13 @@ import { appUrl } from "@/lib/content/db";
  * this function alive until the call is handed over (waitUntil from the
  * request context, the same hook @vercel/functions uses).
  */
-export function kickAutopilot(memberId: string | null | undefined): void {
+export function kickAutopilot(memberId: string | null | undefined, then: string[] = []): Promise<void> {
   const secret = process.env.CRON_SECRET;
-  if (!memberId || !secret) return;
+  if (!memberId || !secret) return Promise.resolve();
   const call = fetch(`${appUrl()}/api/cron/autopilot`, {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ memberId }),
+    body: JSON.stringify({ memberId, then }),
   })
     .then(() => undefined)
     .catch(() => undefined);
@@ -22,4 +22,5 @@ export function kickAutopilot(memberId: string | null | undefined): void {
     Symbol.for("@vercel/request-context")
   ]?.get?.();
   ctx?.waitUntil?.(call);
+  return call;
 }

@@ -111,16 +111,20 @@ Sortiere nach Nutzen für die Balance Oase (regional und gerade jetzt zuerst). K
         {
           type: "web_search_20260209",
           name: "web_search",
-          max_uses: 10,
+          max_uses: 15,
           user_location: { type: "approximate", city: "Metzingen", region: "Baden-Württemberg", country: "DE", timezone: c.timezone },
         },
       ],
       messages,
     });
-    text += res.content
+    // Only the answer after the last search, not the in-between remarks.
+    const lastTool = res.content.map((b) => b.type).lastIndexOf("web_search_tool_result");
+    const answer = res.content
+      .slice(lastTool + 1)
       .filter((b): b is Anthropic.TextBlock => b.type === "text")
       .map((b) => b.text)
       .join("");
+    if (answer.trim()) text = answer;
     if (res.stop_reason !== "pause_turn") break;
     messages = [...messages, { role: "assistant", content: res.content }];
   }
@@ -198,12 +202,15 @@ async function goodIdeas(
   count: number,
   radar: string,
   taken: string[],
+  deadline: number,
+  log: string[],
 ): Promise<IdeaOut[]> {
   const occasions = occasionsAhead(todayIn(c.timezone));
   const notes = await research(c, n, occasions).catch(() => "");
-  const drafts = await write(c, n, [member], count + 1, notes, occasions, taken, undefined, undefined, radar);
+  const drafts = await write(c, n, [member], count + 2, notes, occasions, taken, undefined, undefined, radar);
   if (!drafts.length) return [];
   const verdicts = await check(c, n, member, drafts, taken).catch(() => []);
+  for (const v of verdicts) log.push(`${n.name} · ${drafts[v.index]?.title}: ${v.ok ? "ok" : "nein"} ${v.score}/10${v.problems ? ` – ${v.problems}` : ""}`);
   // Without a verdict (checker failed) nothing goes out unchecked.
   const by = new Map(verdicts.map((v) => [v.index, v]));
   const ranked = drafts
@@ -214,7 +221,7 @@ async function goodIdeas(
 
   // Rescue: rewrite the best rejected ones with the checker's fix, check again.
   for (const x of ranked.filter((r) => !r.v!.ok && r.v!.fix)) {
-    if (out.length >= count) break;
+    if (out.length >= count || Date.now() > deadline - 110_000) break;
     const base = {
       title: x.idea.title,
       member_id: member.id,
@@ -258,7 +265,7 @@ async function freePostDay(c: ContentClient, from: string, also: string[]): Prom
   return from;
 }
 
-export type RefillResult = { member: string; open: number; added: string[]; errors: string[]; preview?: IdeaOut[] };
+export type RefillResult = { member: string; open: number; added: string[]; errors: string[]; checks: string[]; preview?: IdeaOut[] };
 
 /** On/off per client (content_integrations "autopilot:<client id>"); off until switched on. */
 export async function autopilotOn(clientId: string): Promise<boolean> {
@@ -280,7 +287,8 @@ export async function refillMember(
 ): Promise<RefillResult> {
   const { radar, dry } = opts;
   const db = contentDb();
-  const result: RefillResult = { member: member.name, open: 0, added: [], errors: [] };
+  const started = Date.now();
+  const result: RefillResult = { member: member.name, open: 0, added: [], errors: [], checks: [] };
   const openNow = async () => {
     const { count } = await db
       .from("content_items")
@@ -325,31 +333,40 @@ export async function refillMember(
     const due = dueNextWeek(today);
     const postDays: string[] = [];
 
-    for (const [nicheId, count] of Array.from(plan)) {
-      const n = niches.find((x) => x.id === nicheId)!;
-      const taken = [...items.map((i) => i.title), ...ideas.filter((i) => i.niche_id === n.id).map((i) => i.title)];
-      try {
-        const good = await goodIdeas(c, n, member, count, scoutRadar, taken);
-        if (dry) {
-          result.preview = [...(result.preview ?? []), ...good];
-          continue;
+    // Her niches are written at the same time (one run has 5 minutes), saved one after the other.
+    const batches = await Promise.all(
+      Array.from(plan).map(async ([nicheId, count]) => {
+        const n = niches.find((x) => x.id === nicheId)!;
+        const taken = [...items.map((i) => i.title), ...ideas.filter((i) => i.niche_id === n.id).map((i) => i.title)];
+        try {
+          return { n, good: await goodIdeas(c, n, member, count, scoutRadar, taken, started + 285_000, result.checks) };
+        } catch (e) {
+          result.errors.push(`${n.name}: ${e instanceof Error ? e.message : "Fehler"}`);
+          return { n, good: [] as IdeaOut[] };
         }
-        for (const idea of good) {
-          if ((await openNow()) >= OPEN_PER_MEMBER) break;
-          const row = rowFromIdea(c, n, [member], idea);
-          const { data: saved, error } = await db
-            .from("content_ideas")
-            .insert({ ...row, member_id: member.id })
-            .select("*")
-            .single<ContentIdea>();
-          if (error || !saved) throw new Error(error?.message ?? "Idee speichern fehlgeschlagen");
-          const post = await freePostDay(c, addDays(due, Math.max(1, c.shoot_lead_days || 2)), postDays);
-          postDays.push(post);
-          await ideaToRequest(saved, { shootDue: due, publishDay: post });
-          result.added.push(saved.title);
+      }),
+    );
+    for (const { n, good } of batches) {
+      if (dry) {
+        result.preview = [...(result.preview ?? []), ...good];
+        continue;
+      }
+      for (const idea of good) {
+        if ((await openNow()) >= OPEN_PER_MEMBER) break;
+        const row = rowFromIdea(c, n, [member], idea);
+        const { data: saved, error } = await db
+          .from("content_ideas")
+          .insert({ ...row, member_id: member.id })
+          .select("*")
+          .single<ContentIdea>();
+        if (error || !saved) {
+          result.errors.push(`${n.name}: ${error?.message ?? "Idee speichern fehlgeschlagen"}`);
+          break;
         }
-      } catch (e) {
-        result.errors.push(`${n.name}: ${e instanceof Error ? e.message : "Fehler"}`);
+        const post = await freePostDay(c, addDays(due, Math.max(1, c.shoot_lead_days || 2)), postDays);
+        postDays.push(post);
+        await ideaToRequest(saved, { shootDue: due, publishDay: post });
+        result.added.push(saved.title);
       }
     }
     result.open = await openNow();
@@ -362,27 +379,24 @@ export async function refillMember(
   }
 }
 
-/** Everyone of a client (daily safety net). Women who share a niche go one after the other. */
-export async function refillClient(c: ContentClient, opts: { fresh?: boolean } = {}): Promise<RefillResult[]> {
+/**
+ * Daily safety net: who needs requests, grouped so that women who share a
+ * niche run one after the other (each run is its own 5-minute function).
+ */
+export async function refillQueues(c: ContentClient): Promise<string[][]> {
   const db = contentDb();
-  const [{ data: mRows }, { data: nRows }] = await Promise.all([
+  const [{ data: mRows }, { data: nRows }, { data: open }] = await Promise.all([
     db.from("content_members").select("*").eq("client_id", c.id).eq("active", true).order("position"),
     db.from("content_niches").select("*").eq("client_id", c.id).order("position"),
+    db.from("content_items").select("member_id").eq("client_id", c.id).eq("status", "geplant"),
   ]);
   const members = (mRows ?? []) as ContentMember[];
   const niches = (nRows ?? []) as ContentNiche[];
-  const radar = await trendRadar(c, opts).catch(() => "");
-  const groups = new Map<string, ContentMember[]>();
-  for (const m of members) {
+  const count = (id: string) => ((open ?? []) as { member_id: string | null }[]).filter((o) => o.member_id === id).length;
+  const groups = new Map<string, string[]>();
+  for (const m of members.filter((x) => count(x.id) < OPEN_PER_MEMBER)) {
     const key = niches.find((n) => membersFor(n, members).some((x) => x.id === m.id))?.id ?? m.id;
-    groups.set(key, [...(groups.get(key) ?? []), m]);
+    groups.set(key, [...(groups.get(key) ?? []), m.id]);
   }
-  const out = await Promise.all(
-    Array.from(groups.values()).map(async (list) => {
-      const res: RefillResult[] = [];
-      for (const m of list) res.push(await refillMember(c, m, { radar }));
-      return res;
-    }),
-  );
-  return out.flat();
+  return Array.from(groups.values());
 }

@@ -164,7 +164,7 @@ async function check(
 3. Aktualität: Ein Trend- oder Anlass-Bezug ist echt (Quelle/Anlass plausibel, gerade relevant) und nicht erzwungen. Zeitlose Ideen sind auch ok.
 4. Regional: Das Video spricht Frauen aus der Region an und würde nicht nur woanders funktionieren.
 ${REGIONAL}
-5. Drehbar: ${member.name} kann es allein mit dem Handy im Laden in einem Rutsch drehen; der Auftrag ist klar, kurz, ohne Fachsprache, beginnt mit „${member.name}, wir brauchen ein Video von dir, in dem du …“.
+5. Drehbar: ${member.name} kann es allein mit dem Handy im Laden in einem Rutsch drehen; der Auftrag ist klar, kurz, ohne Fachsprache, beginnt mit „${member.name}, wir brauchen ein Video von dir, in dem du …“. Die Begrüßung „So Schätzele“ und der goldene Schmetterling stehen auf ihrer festen Erinnerungsliste: Sie müssen NICHT im Auftrag stehen, das ist kein Fehler. Material aus dem Archiv ist ok, wenn der Cutter es hat (z. B. Behandlungs-Aufnahmen).
 6. Rechtlich: keine Heil- oder Wirkversprechen, keine Diagnose-Sprache, keine Angst, keine Marken schlechtreden (Heilmittelwerbegesetz).
 7. Marke: passt zu ${brand.name}; No-Gos: ${brand.noGos.join(", ")}.
 8. Neu: keine Wiederholung bestehender Videos.

@@ -9,9 +9,10 @@ import { queueEdit } from "@/lib/content/edits";
 import { connectWithToken } from "@/lib/content/instagram";
 import { autofill, itemFromFormat } from "@/lib/content/planning";
 import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
-import { addDays, localToIso, todayIn } from "@/lib/content/time";
+import { localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
 import { englishNotes, fillIdeas, ideaFromText, rewriteIdea } from "@/lib/content/ideas";
+import { ideaToRequest } from "@/lib/content/requests";
 import { guideEmbed } from "@/lib/content/team-guide";
 import { embedUrl } from "@/components/content/reel";
 import type {
@@ -825,68 +826,9 @@ export async function generateIdeas(fd: FormData): Promise<ActionResult> {
   });
 }
 
-/** First day from tomorrow on which this member has nothing to shoot yet. */
-async function nextFreeShootDay(client: ContentClient, memberId: string): Promise<string> {
-  const start = addDays(todayIn(client.timezone), 1);
-  const { data } = await contentDb()
-    .from("content_items")
-    .select("shoot_due")
-    .eq("member_id", memberId)
-    .eq("status", "geplant")
-    .gte("shoot_due", start);
-  const busy = new Set(((data ?? []) as { shoot_due: string | null }[]).map((r) => r.shoot_due));
-  for (let i = 0; i < 28; i++) {
-    const d = addDays(start, i);
-    if (!busy.has(d)) return d;
-  }
-  return start;
-}
-
-/** Approved idea → shoot job: the short request for the member, the cut notes for the editor. */
-async function approve(idea: ContentIdea, shootDue: string | null): Promise<string> {
-  const db = contentDb();
-  if (idea.item_id) return idea.item_id;
-  if (!idea.member_id) throw new Error("Bitte auswählen, wer dreht");
-  const client = await clientById(idea.client_id);
-  const { data: member } = await db.from("content_members").select("*").eq("id", idea.member_id).single<ContentMember>();
-  if (!member) throw new Error("Mitarbeiterin nicht gefunden");
-  const due = shootDue || (await nextFreeShootDay(client, member.id));
-  const publishDay = addDays(due, Math.max(1, client.shoot_lead_days || 2));
-  // The member only gets the request (1–2 sentences); older ideas fall back to their shot list.
-  const legacy = idea.request ? [] : idea.shots;
-  const brief = idea.request || idea.reward || idea.hook || null;
-  // What makes it interesting is the editor's job; the brand checklist is shown with every job anyway.
-  const notes = [
-    ...idea.cutter_notes,
-    ...legacy
-      .filter((s) => s.who !== "member")
-      .map((s) => `${s.who === "cutter" ? "Cutterin" : "Archiv"}: ${s.what}${s.text ? ` · Text: „${s.text}“` : ""}`),
-  ].map((text) => ({ text, done: false }));
-  const caption = [idea.caption, idea.legal].filter(Boolean).join("\n\n") || null;
-  const { data: item, error } = await db
-    .from("content_items")
-    .insert({
-      client_id: client.id,
-      member_id: member.id,
-      kind: "reel",
-      area: member.area,
-      title: idea.title,
-      brief,
-      shots: legacy.filter((s) => s.who === "member").map((s) => s.what),
-      shot_plan: legacy.length ? legacy : null,
-      shoot_due: due,
-      publish_at: localToIso(publishDay, client.reel_time, client.timezone),
-      status: "geplant",
-      inspo_url: idea.inspo_url,
-      edit_notes: notes,
-      caption,
-      idea_id: idea.id,
-    })
-    .select("id")
-    .single<{ id: string }>();
-  if (error || !item) throw new Error(error?.message ?? "Anlegen fehlgeschlagen");
-  await db.from("content_ideas").update({ status: "freigegeben", item_id: item.id }).eq("id", idea.id);
-  return item.id;
+/** Approved idea → shoot job (see lib/content/requests). */
+function approve(idea: ContentIdea, shootDue: string | null): Promise<string> {
+  return ideaToRequest(idea, { shootDue });
 }
 
 async function ideaById(id: string): Promise<ContentIdea> {

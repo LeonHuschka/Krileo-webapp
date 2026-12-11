@@ -9,6 +9,7 @@ import {
   memberByToken,
 } from "@/lib/content/db";
 import { createUploadSession, ensureItemFolder, fileMeta, trashFile } from "@/lib/content/drive";
+import { kickAutopilot } from "@/lib/content/autopilot-kick";
 import { loadEdits, queueEdit } from "@/lib/content/edits";
 import { isoToLocal } from "@/lib/content/time";
 import { createClient } from "@/lib/supabase/server";
@@ -130,6 +131,8 @@ export async function finishUpload(input: {
       // All files of this selection are up: off to the editor, and Claude starts cutting.
       await db.from("content_items").update({ status: "gedreht", shot_at: now, note_member: null }).eq("id", a.item.id);
       await queueEdit(a.item.id, null, a.who).catch(() => undefined);
+      // Her next requests move up right away (due end of next week).
+      kickAutopilot(a.item.member_id);
     }
     revalidatePath(input.role === "va" ? `/va/${input.token}` : `/d/${input.token}`, "layout");
     revalidatePath("/meine-videos", "layout");
@@ -159,6 +162,7 @@ export async function sendToCutter(input: {
       .update({ status: "gedreht", shot_at: new Date().toISOString(), note_member: null })
       .eq("id", a.item.id);
     await queueEdit(a.item.id, null, a.who).catch(() => undefined);
+    kickAutopilot(a.item.member_id);
     revalidatePath("/meine-videos", "layout");
     revalidatePath("/social", "layout");
     return { ok: true };

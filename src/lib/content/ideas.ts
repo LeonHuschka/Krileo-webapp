@@ -20,10 +20,10 @@ import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/
  *     in between, at the end) and a few English edit notes for the editor.
  * The agency reviews, edits and approves them on /social/ideen.
  */
-const MODEL = "claude-opus-5-5";
+export const MODEL = "claude-opus-5-5";
 
 let _client: Anthropic | null = null;
-function client(): Anthropic {
+export function client(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY fehlt – Ideen können nicht geschrieben werden");
   _client ??= new Anthropic();
   return _client;
@@ -51,7 +51,7 @@ const OCCASIONS: { from: string; to: string; name: string }[] = [
   { from: "12-26", to: "12-31", name: "Zwischen den Jahren, Jahresrückblick, Vorsätze" },
 ];
 
-function occasionsAhead(today: string, days = 35): string[] {
+export function occasionsAhead(today: string, days = 35): string[] {
   const out: string[] = [];
   for (let i = 0; i <= days; i += 7) {
     const md = addDays(today, i).slice(5);
@@ -65,7 +65,7 @@ function occasionsAhead(today: string, days = 35): string[] {
 
 // ── Output schema ─────────────────────────────────────────────────────
 
-const IdeaSchema = z.object({
+export const IdeaSchema = z.object({
   title: z.string().describe("Kurzer, griffiger Arbeitstitel"),
   member: z.string().describe("Vorname der Frau, die dreht (eine aus der Liste)"),
   format: z.string().describe("Content-Form, eine aus der Liste"),
@@ -94,11 +94,11 @@ const IdeaSchema = z.object({
 });
 
 const BatchSchema = z.object({ ideas: z.array(IdeaSchema) });
-type IdeaOut = z.infer<typeof IdeaSchema>;
+export type IdeaOut = z.infer<typeof IdeaSchema>;
 
 // ── Prompts ───────────────────────────────────────────────────────────
 
-function nicheBlock(n: ContentNiche, members: ContentMember[], series: string | undefined): string {
+export function nicheBlock(n: ContentNiche, members: ContentMember[], series: string | undefined): string {
   return [
     `Nische: ${n.name}${series ? ` (Serien-Titel: „${series}“)` : ""}`,
     `Wer dreht: ${members.map((m) => m.name).join(", ") || n.who || "?"}`,
@@ -142,7 +142,10 @@ const LEGAL = `Rechtlich (Heilmittelwerbegesetz, Wettbewerbsrecht):
 - Keine Angst machen, keine Krankheiten androhen. Kein Vorher-Nachher bei Beschwerden.
 - Keine Marken-Produkte schlechtreden. Nur Fakten, die sicher stimmen.`;
 
-async function research(c: ContentClient, n: ContentNiche, occasions: string[]): Promise<string> {
+/** Reach that matters: people who can come to Metzingen. */
+export const REGIONAL = `Regional bleiben: Wir wollen Kundinnen aus Metzingen, Reutlingen, Tübingen, Nürtingen, Bad Urach und Stuttgart, also ca. 1 Stunde Umkreis. Ein Video, das in Hamburg oder der Türkei viral geht, bringt uns nichts. Darum: Bezüge zur Region (Orte, Weihnachtsmärkte, Wetter, Outletcity, Schwäbische Alb, Schwäbisch, lokale Schlagzeilen) und deutschsprachige Trends bevorzugen; reine Auslands-Trends nur, wenn sie hier gerade jeder kennt. Ortsnamen sparsam und echt verwenden, nicht in jedes Video.`;
+
+export async function research(c: ContentClient, n: ContentNiche, occasions: string[]): Promise<string> {
   const prompt = `Du recherchierst Content-Ideen für Instagram-Reels eines lokalen Studios in Metzingen (bei Reutlingen, Baden-Württemberg).
 Nische: ${n.name}${n.offer ? ` – ${n.offer}` : ""}.
 Heute ist ${todayIn(c.timezone)}. Anstehende Anlässe: ${occasions.join("; ")}.
@@ -191,7 +194,7 @@ ${LEGAL}
 Content-Formen zur Auswahl: ${CONTENT_TYPES.filter((t) => t.group === "Reel").map((t) => t.name).join(", ")}.`;
 }
 
-async function write(
+export async function write(
   c: ContentClient,
   n: ContentNiche,
   members: ContentMember[],
@@ -201,6 +204,7 @@ async function write(
   avoid: string[],
   comment?: string,
   base?: ContentIdea,
+  radar?: string,
 ): Promise<IdeaOut[]> {
   const brand = brandOf(c);
   const series = brand.series[n.slug];
@@ -232,7 +236,13 @@ Anstehende Anlässe: ${occasions.join("; ")}.
 
 Recherche-Notizen (aktuelle Themen und echte Vorbild-Videos):
 ${notes || "(keine)"}
+${radar ? `
+Trend-Radar (was gerade in der Region und in Deutschland läuft, vom Trend-Scout):
+${radar}
 
+Nutze den Radar: Mindestens eine der Ideen hängt sich an einen aktuellen Moment aus dem Radar, wenn er natürlich zur Nische passt (Anlass, Schlagzeile, Film, Sound, Format). Die übrigen dürfen zeitlos sein. Nie erzwingen: lieber eine starke zeitlose Idee als ein gequälter Trend.
+${REGIONAL}
+` : ""}
 Diese Ideen gibt es schon, nicht wiederholen:
 ${avoid.slice(0, 60).map((t) => `- ${t}`).join("\n") || "(noch keine)"}`;
 
@@ -250,7 +260,7 @@ ${avoid.slice(0, 60).map((t) => `- ${t}`).join("\n") || "(noch keine)"}`;
 
 // ── Saving ────────────────────────────────────────────────────────────
 
-function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[], idea: IdeaOut) {
+export function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[], idea: IdeaOut) {
   const member =
     members.find((m) => m.name.toLowerCase() === idea.member.trim().toLowerCase()) ??
     members.find((m) => idea.member.toLowerCase().includes(m.name.toLowerCase())) ??
@@ -287,7 +297,7 @@ function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentMember[]
 }
 
 /** Members who film a niche: by the names in niche.who, else by area. */
-function membersFor(n: ContentNiche, all: ContentMember[]): ContentMember[] {
+export function membersFor(n: ContentNiche, all: ContentMember[]): ContentMember[] {
   const names = (n.who ?? "").toLowerCase();
   const byName = all.filter((m) => names.includes(m.name.toLowerCase()));
   if (byName.length) return byName;

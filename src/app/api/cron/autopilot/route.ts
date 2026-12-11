@@ -1,0 +1,49 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { contentDb, listClients } from "@/lib/content/db";
+import { autopilotOn, refillClient, refillMember, setAutopilot, trendRadar } from "@/lib/content/autopilot";
+import type { ContentClient, ContentMember } from "@/lib/content/types";
+
+/**
+ * Content autopilot (lib/content/autopilot.ts).
+ *  GET  – Vercel cron, every morning: fresh trend radar, then every woman
+ *         is topped up to her open requests (safety net).
+ *  POST – {memberId}: right after she uploaded, new requests move up for her.
+ *         {memberId, dry: true}: write and check ideas, save nothing (test).
+ *         {clientId, radar: true}: refresh and return the trend radar.
+ *         {clientId, on: true|false}: switch the autopilot on or off.
+ */
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+function authorized(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  return !!secret && req.headers.get("authorization") === `Bearer ${secret}`;
+}
+
+export async function GET(req: NextRequest) {
+  if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const out: Record<string, unknown> = {};
+  for (const client of await listClients()) {
+    out[client.slug] = await refillClient(client, { fresh: true }).catch((e) => ({ error: String(e) }));
+  }
+  return NextResponse.json(out);
+}
+
+export async function POST(req: NextRequest) {
+  if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const body = (await req.json().catch(() => ({}))) as { memberId?: string; clientId?: string; dry?: boolean; radar?: boolean; on?: boolean };
+  const { memberId } = body;
+  if (body.clientId) {
+    const { data: c } = await contentDb().from("content_clients").select("*").eq("id", body.clientId).single<ContentClient>();
+    if (!c) return NextResponse.json({ error: "kein Kunde" }, { status: 404 });
+    if (typeof body.on === "boolean") await setAutopilot(c.id, body.on);
+    return NextResponse.json({ on: await autopilotOn(c.id), radar: body.radar ? await trendRadar(c, { fresh: true }) : undefined });
+  }
+  if (!memberId) return NextResponse.json({ error: "memberId fehlt" }, { status: 400 });
+  const db = contentDb();
+  const { data: member } = await db.from("content_members").select("*").eq("id", memberId).eq("active", true).maybeSingle<ContentMember>();
+  if (!member) return NextResponse.json({ error: "unbekannt" }, { status: 404 });
+  const { data: client } = await db.from("content_clients").select("*").eq("id", member.client_id).single<ContentClient>();
+  if (!client) return NextResponse.json({ error: "kein Kunde" }, { status: 404 });
+  return NextResponse.json(await refillMember(client, member, { dry: body.dry === true }));
+}

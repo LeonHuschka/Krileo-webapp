@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/content-ideas",
       "schedule": "0 17 * * 0"
+    },
+    {
+      "path": "/api/cron/autopilot",
+      "schedule": "0 4 * * *"
     }
   ]
 }

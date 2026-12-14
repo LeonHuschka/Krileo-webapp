@@ -84,13 +84,13 @@ export async function Pipeline({ client, members, niches }: { client: ContentCli
 
   return (
     <section className="glass-card overflow-hidden rounded-2xl">
-      <div className="hidden grid-cols-[120px_1fr_1fr] gap-4 border-b border-white/10 px-4 py-2.5 text-xs font-medium text-white/50 md:grid">
+      <div className="hidden grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)] gap-4 border-b border-white/10 px-4 py-2.5 text-xs font-medium text-white/50 md:grid">
         <span>Pipeline</span>
         <span>Zu drehen</span>
         <span>Im Schnitt</span>
       </div>
       {rows.map(({ m, shoot, cut }) => (
-        <div key={m.id} className="grid gap-2 border-b border-white/5 px-4 py-3 last:border-0 md:grid-cols-[120px_1fr_1fr] md:gap-4">
+        <div key={m.id} className="grid gap-2 border-b border-white/5 px-4 py-3 last:border-0 md:grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)] md:gap-4">
           <p className="self-center text-sm font-semibold text-white">{m.name}</p>
           <Col label="Zu drehen" cards={shoot} empty="Nichts offen" />
           <Col label="Im Schnitt" cards={cut} empty="–" />

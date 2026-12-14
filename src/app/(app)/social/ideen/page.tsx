@@ -8,7 +8,7 @@ import { autopilotMode, dueNextWeek } from "@/lib/content/autopilot";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
-import { daysUntil, todayIn } from "@/lib/content/time";
+import { todayIn } from "@/lib/content/time";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 import { approveIdea, createOwnIdea, setAutopilotAction, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
@@ -40,12 +40,10 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
   }
   const tab: Tab = TABS.find((t) => t.key === searchParams.s)?.key ?? "board";
   const db = contentDb();
-  const [{ data: nRows }, { data: mRows }, { data: iRows }, { data: openRows }, mode, { data: boardRows }] = await Promise.all([
+  const [{ data: nRows }, { data: mRows }, { data: iRows }, mode, { data: boardRows }] = await Promise.all([
     db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
     db.from("content_members").select("*").eq("client_id", client.id),
     db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
-    // What lies in each woman's "Meine Videos" right now: shoot jobs not yet sent to the editor.
-    db.from("content_items").select("member_id, shoot_due").eq("client_id", client.id).eq("status", "geplant"),
     autopilotMode(client.id),
     db
       .from("content_items")
@@ -57,7 +55,6 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
       .limit(300),
   ]);
   const goal = dueNextWeek(todayIn(client.timezone)).split("-").reverse().slice(0, 2).join(".") + ".";
-  const open = (openRows ?? []) as { member_id: string | null; shoot_due: string | null }[];
   const niches = (nRows ?? []) as ContentNiche[];
   const members = (mRows ?? []) as ContentMember[];
   const all = (iRows ?? []) as ContentIdea[];
@@ -79,37 +76,18 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
   return (
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
-        title="Ideen"
-        subtitle="Übersicht: pro Nische und Frau ihre aktuellen Aufträge von links nach rechts. Ein Klick öffnet den Auftrag."
+        title={tab === "board" ? "Drehaufträge" : "Ideen"}
+        subtitle={
+          tab === "board"
+            ? mode === "manuell"
+              ? `Manuell: Neue Ideen warten auf deine Freigabe, dann gehen sie an die Frau (Ziel Fr ${goal}).`
+              : `Automatik: Sobald eine Frau hochlädt, bekommt sie neue Aufträge (Ziel Fr ${goal}).`
+            : "Ideen prüfen, anpassen und freigeben."
+        }
       >
-        <ActionForm action={generateIdeas} success="Neue Ideen sind da">
-          <input type="hidden" name="client_id" value={client.id} />
-          {niche && <input type="hidden" name="niche_id" value={niche.id} />}
-          <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
-            <Sparkles /> {niche ? `2 neue für ${niche.name}` : "Neue Ideen schreiben"}
-          </Button>
-        </ActionForm>
-      </PageHeader>
-
-      <div className="glass-card flex flex-col gap-3 rounded-2xl p-3 md:flex-row md:items-center md:justify-between">
-        <div className="text-sm">
-          <p className="font-semibold text-white">
-            Autopilot:{" "}
-            <span className={mode === "auto" ? "text-emerald-300" : mode === "manuell" ? "text-amber-300" : "text-white/50"}>
-              {mode === "auto" ? "Auto" : mode === "manuell" ? "Manuell" : "Aus"}
-            </span>
-          </p>
-          <p className="text-xs text-white/55">
-            {mode === "auto"
-              ? `Jede hat immer 2 offene Drehaufträge. Lädt sie hoch, schreiben die Agenten sofort neue, geprüfte Ideen direkt als Auftrag zu ihr (Ziel: Fr ${goal}).`
-              : mode === "manuell"
-                ? `Die Agenten schreiben und prüfen weiter, aber die Ideen warten hier unter „Zum Prüfen“. Du passt sie an und gibst frei; dann landen sie bei ihr (Ziel: Fr ${goal}).`
-                : "Es werden keine neuen Aufträge automatisch geschrieben."}
-          </p>
-        </div>
         <div className="flex shrink-0 gap-1 rounded-full bg-white/5 p-1">
           {(["auto", "manuell"] as const).map((m) => (
-            <ActionForm key={m} action={setAutopilotAction} success={m === "auto" ? "Autopilot auf Auto" : "Autopilot auf Manuell"}>
+            <ActionForm key={m} action={setAutopilotAction} success={m === "auto" ? "Automatik an" : "Auf Manuell gestellt"}>
               <input type="hidden" name="client_id" value={client.id} />
               <input type="hidden" name="mode" value={m} />
               <button
@@ -119,39 +97,21 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                   mode === m ? (m === "auto" ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : "text-white/70 hover:bg-white/10",
                 )}
               >
-                {m === "auto" ? "Auto" : "Manuell"}
+                {m === "auto" ? "Automatik" : "Manuell"}
               </button>
             </ActionForm>
           ))}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="mr-1 text-white/50">Offen bei den Mädels:</span>
-        {members
-          .filter((m) => m.active)
-          .map((m) => {
-            const mine = open.filter((o) => o.member_id === m.id);
-            const late = mine.filter((o) => o.shoot_due && daysUntil(o.shoot_due, client.timezone) < 0).length;
-            return (
-              <a
-                key={m.id}
-                href={`/meine-videos?als=${m.id}`}
-                target="_blank"
-                rel="noreferrer"
-                title={`So sieht ${m.name} es`}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-white/20",
-                  mine.length ? "bg-white/10 text-white" : "bg-white/5 text-white/45",
-                )}
-              >
-                {m.name}
-                <span className="font-semibold">{mine.length}</span>
-                {late > 0 && <span className="rounded-full bg-rose-500/80 px-1.5 text-[10px] text-white">{late} überfällig</span>}
-              </a>
-            );
-          })}
-      </div>
+        {tab !== "board" && (
+          <ActionForm action={generateIdeas} success="Neue Ideen sind da">
+            <input type="hidden" name="client_id" value={client.id} />
+            {niche && <input type="hidden" name="niche_id" value={niche.id} />}
+            <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
+              <Sparkles /> {niche ? `2 neue für ${niche.name}` : "Neue Ideen schreiben"}
+            </Button>
+          </ActionForm>
+        )}
+      </PageHeader>
 
       {approvedItem && (
         <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
@@ -171,7 +131,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
             count: t.key === "board" ? undefined : all.filter((i) => i.status === t.key && (!niche || i.niche_id === niche.id)).length,
           }))}
         />
-        <div className="flex flex-wrap gap-1.5">
+        <div className={cn("flex flex-wrap gap-1.5", tab === "board" && "hidden")}>
           <Link
             href={qs({ n: null })}
             className={cn("rounded-full px-3 py-1 text-xs", !niche ? "bg-white/20 text-white" : "bg-white/5 text-white/70 hover:bg-white/10")}
@@ -198,7 +158,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
       {tab === "board" ? (
         <IdeaBoard
           client={client}
-          niches={niche ? [niche] : niches}
+          niches={niches}
           members={members}
           items={(boardRows ?? []) as Parameters<typeof IdeaBoard>[0]["items"]}
           ideas={all}

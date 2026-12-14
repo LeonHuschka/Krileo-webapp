@@ -16,9 +16,7 @@ permissions:
   id-token: write
   contents: read
 
-concurrency:
-  group: auto-edit
-  cancel-in-progress: false
+# No concurrency group: several runs may overlap, each runner claims its own cut.
 
 jobs:
   queue:

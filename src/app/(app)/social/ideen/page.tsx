@@ -12,13 +12,17 @@ import { daysUntil, todayIn } from "@/lib/content/time";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 import { approveIdea, createOwnIdea, setAutopilotAction, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
+import { IdeaBoard } from "./board";
 import { NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
 
 export const dynamic = "force-dynamic";
 // Writing ideas (web search + script) takes a minute or two.
 export const maxDuration = 300;
 
-const TABS: { key: IdeaStatus; label: string }[] = [
+type Tab = IdeaStatus | "board";
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: "board", label: "Übersicht" },
   { key: "neu", label: "Zum Prüfen" },
   { key: "freigegeben", label: "Freigegeben" },
   { key: "verworfen", label: "Verworfen" },
@@ -34,15 +38,23 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
       </div>
     );
   }
-  const tab = (TABS.find((t) => t.key === searchParams.s)?.key ?? "neu") as IdeaStatus;
+  const tab: Tab = TABS.find((t) => t.key === searchParams.s)?.key ?? "board";
   const db = contentDb();
-  const [{ data: nRows }, { data: mRows }, { data: iRows }, { data: openRows }, mode] = await Promise.all([
+  const [{ data: nRows }, { data: mRows }, { data: iRows }, { data: openRows }, mode, { data: boardRows }] = await Promise.all([
     db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
     db.from("content_members").select("*").eq("client_id", client.id),
     db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
     // What lies in each woman's "Meine Videos" right now: shoot jobs not yet sent to the editor.
     db.from("content_items").select("member_id, shoot_due").eq("client_id", client.id).eq("status", "geplant"),
     autopilotMode(client.id),
+    db
+      .from("content_items")
+      .select("id, title, status, member_id, idea_id, shoot_due, publish_at, brief")
+      .eq("client_id", client.id)
+      .eq("kind", "reel")
+      .or(`status.neq.veroeffentlicht,publish_at.gte.${new Date(Date.now() - 21 * 86_400_000).toISOString()}`)
+      .order("publish_at", { ascending: true })
+      .limit(300),
   ]);
   const goal = dueNextWeek(todayIn(client.timezone)).split("-").reverse().slice(0, 2).join(".") + ".";
   const open = (openRows ?? []) as { member_id: string | null; shoot_due: string | null }[];
@@ -58,7 +70,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
     const p = new URLSearchParams();
     const s = "s" in patch ? patch.s : tab;
     const n = "n" in patch ? patch.n : niche?.slug ?? null;
-    if (s && s !== "neu") p.set("s", s);
+    if (s && s !== "board") p.set("s", s);
     if (n) p.set("n", n);
     const q = p.toString();
     return `/social/ideen${q ? `?${q}` : ""}`;
@@ -68,7 +80,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
         title="Ideen"
-        subtitle="Claude schreibt jeden Sonntag neue Reel-Ideen pro Nische: Vorbild-Video plus kurze Beschreibung. Du prüfst und gibst frei; dann landet sie bei der Frau."
+        subtitle="Übersicht: pro Nische und Frau ihre aktuellen Aufträge von links nach rechts. Ein Klick öffnet den Auftrag."
       >
         <ActionForm action={generateIdeas} success="Neue Ideen sind da">
           <input type="hidden" name="client_id" value={client.id} />
@@ -156,7 +168,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           tabs={TABS.map((t) => ({
             ...t,
             href: qs({ s: t.key }),
-            count: all.filter((i) => i.status === t.key && (!niche || i.niche_id === niche.id)).length,
+            count: t.key === "board" ? undefined : all.filter((i) => i.status === t.key && (!niche || i.niche_id === niche.id)).length,
           }))}
         />
         <div className="flex flex-wrap gap-1.5">
@@ -183,7 +195,16 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
         </div>
       </div>
 
-      {ideas.length === 0 && tab !== "neu" ? (
+      {tab === "board" ? (
+        <IdeaBoard
+          client={client}
+          niches={niche ? [niche] : niches}
+          members={members}
+          items={(boardRows ?? []) as Parameters<typeof IdeaBoard>[0]["items"]}
+          ideas={all}
+          colors={brand.colors}
+        />
+      ) : ideas.length === 0 && tab !== "neu" ? (
         <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">Hier ist noch nichts.</div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">

@@ -22,13 +22,16 @@ export async function claimNext(): Promise<ContentEdit | null> {
     .update({ status: "fehler", error: "Abgebrochen (Zeitüberschreitung) – bitte nochmal versuchen" })
     .eq("status", "laeuft")
     .lt("started_at", new Date(Date.now() - STALE_MIN * 60_000).toISOString());
-  const { data: next } = await db.from("content_edits").select("*").eq("status", "wartet").order("created_at").limit(1);
-  if (!next?.length) return null;
-  const { data: got } = await db
-    .from("content_edits")
-    .update({ status: "laeuft", started_at: new Date().toISOString(), error: null })
-    .eq("id", next[0].id)
-    .eq("status", "wartet")
-    .select("*");
-  return (got?.[0] as ContentEdit | undefined) ?? null;
+  // Several runners claim at the same time: if another one was faster, take the next.
+  const { data: next } = await db.from("content_edits").select("*").eq("status", "wartet").order("created_at").limit(8);
+  for (const cand of (next ?? []) as ContentEdit[]) {
+    const { data: got } = await db
+      .from("content_edits")
+      .update({ status: "laeuft", started_at: new Date().toISOString(), error: null })
+      .eq("id", cand.id)
+      .eq("status", "wartet")
+      .select("*");
+    if (got?.[0]) return got[0] as ContentEdit;
+  }
+  return null;
 }

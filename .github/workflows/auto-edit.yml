@@ -1,6 +1,7 @@
-# Claude cuts the reels: every 10 minutes this asks the web app whether cut
-# versions are waiting and, if so, runs worker/auto-edit/cloud.mjs (Claude
-# Code + ffmpeg + Whisper + Chrome) on a GitHub runner.
+# Claude cuts the reels: started by the web app when a cut is queued (and on
+# a schedule as a fallback), this asks the web app how many cut versions are
+# waiting and runs worker/auto-edit/cloud.mjs (Claude Code + ffmpeg + Whisper
+# + Chrome) on one GitHub runner per waiting cut, all in parallel (max 5).
 # No secrets here: the runner proves itself to the web app with GitHub's
 # OIDC token; keys (Drive, database, Anthropic) never leave the web app.
 # The repo is public, so the logs stay minimal: no titles, no transcripts.
@@ -20,9 +21,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  edit:
+  queue:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    outputs:
+      slots: ${{ steps.queue.outputs.slots }}
     env:
       WORKER_API: https://krileo-webapp.vercel.app/api/worker
     steps:
@@ -32,27 +34,38 @@ jobs:
           tok=$(curl -sf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=krileo-auto-edit" | jq -r .value)
           n=$(curl -sf -X POST -H "Authorization: Bearer $tok" "$WORKER_API/pending" | jq -r .waiting || echo 0)
-          echo "waiting=${n:-0}" >> "$GITHUB_OUTPUT"
-          echo "Wartende Schnitte: ${n:-0}"
+          [[ "$n" =~ ^[0-9]+$ ]] || n=0
+          [ "$n" -gt 5 ] && n=5
+          echo "slots=$(jq -cn --argjson n "$n" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+          echo "Wartende Schnitte: $n"
 
-      - if: steps.queue.outputs.waiting != '0'
-        uses: actions/checkout@v4
+  # One runner per waiting cut, all at the same time (free on a public repo).
+  edit:
+    needs: queue
+    if: needs.queue.outputs.slots != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: ${{ fromJSON(needs.queue.outputs.slots) }}
+    env:
+      WORKER_API: https://krileo-webapp.vercel.app/api/worker
+    steps:
+      - uses: actions/checkout@v4
         with:
           sparse-checkout: worker/auto-edit
 
-      - if: steps.queue.outputs.waiting != '0'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - if: steps.queue.outputs.waiting != '0'
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: whisper-large-v3-turbo
 
       - name: Tools
-        if: steps.queue.outputs.waiting != '0'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji > /dev/null
           pip install -q faster-whisper
@@ -61,5 +74,4 @@ jobs:
           echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
 
       - name: Cut
-        if: steps.queue.outputs.waiting != '0'
         run: node worker/auto-edit/cloud.mjs

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { contentDb } from "@/lib/content/db";
+import { dispatchAutoEdit } from "@/lib/content/dispatch";
 import type { ContentEdit } from "@/lib/content/types";
 
 /** All of Claude's cut versions of one video, newest first. */
@@ -33,4 +34,6 @@ export async function queueEdit(itemId: string, notes: string | null, by: string
   const version = (edits[0]?.version ?? 0) + 1;
   const { error } = await db.from("content_edits").insert({ item_id: itemId, version, notes, requested_by: by });
   if (error && !error.message.includes("duplicate")) throw new Error(`Schnitt konnte nicht gestartet werden: ${error.message}`);
+  // Claude starts cutting now, not at GitHub's next (slow) scheduled run.
+  await dispatchAutoEdit().catch(() => "error");
 }

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { listClients } from "@/lib/content/db";
 import { publishDue, refreshIgTokens, refreshMetrics } from "@/lib/content/publish";
 import { finishStaleUploads } from "@/lib/content/stale";
+import { dispatchIfWaiting } from "@/lib/content/dispatch";
 
 /**
  * Every 5 minutes (pg_cron → pg_net, see Content → Einstellungen):
@@ -23,5 +24,6 @@ export async function GET(req: NextRequest) {
   const metrics = await refreshMetrics(deadline).catch(() => 0);
   // Tokens once an hour is plenty.
   if (new Date().getMinutes() < 5) await refreshIgTokens().catch(() => undefined);
-  return NextResponse.json({ published, metrics, finished });
+  const autoEdit = await dispatchIfWaiting().catch(() => "error");
+  return NextResponse.json({ published, metrics, finished, autoEdit });
 }

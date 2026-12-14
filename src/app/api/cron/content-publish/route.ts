@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cronAuthorized } from "@/lib/content/cron-auth";
 import { listClients } from "@/lib/content/db";
 import { publishDue, refreshIgTokens, refreshMetrics } from "@/lib/content/publish";
 import { finishStaleUploads } from "@/lib/content/stale";
@@ -13,10 +14,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!(await cronAuthorized(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const deadline = Date.now() + 280_000;
   const finished: string[] = [];
   for (const c of await listClients().catch(() => [])) finished.push(...(await finishStaleUploads(c.id).catch(() => [])));

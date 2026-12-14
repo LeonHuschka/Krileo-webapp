@@ -19,6 +19,7 @@ export function IdeaBoard({
   items,
   ideas,
   colors,
+  manual,
 }: {
   client: ContentClient;
   niches: ContentNiche[];
@@ -26,6 +27,8 @@ export function IdeaBoard({
   items: Item[];
   ideas: ContentIdea[];
   colors: Record<string, string>;
+  /** Manual autopilot: ideas waiting for approval are part of her queue, shown as cards. */
+  manual: boolean;
 }) {
   const active = members.filter((m) => m.active);
   const nicheOfIdea = new Map(ideas.map((i) => [i.id, i.niche_id]));
@@ -78,7 +81,15 @@ export function IdeaBoard({
               {current.map((it) => (
                 <Card key={it.id} it={it} tz={client.timezone} />
               ))}
-              {waiting.map((i) => (
+              {!manual && waiting.length > 0 && (
+                <Link
+                  href={`/social/ideen?s=neu&n=${n.slug}`}
+                  className="self-center whitespace-nowrap rounded-full bg-white/5 px-3 py-1 text-[11px] text-white/50 hover:bg-white/10"
+                >
+                  + {waiting.length} alte Ideen zum Prüfen
+                </Link>
+              )}
+              {manual && waiting.map((i) => (
                 <Link
                   key={i.id}
                   href={`/social/ideen/${i.id}`}

@@ -203,6 +203,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           items={(boardRows ?? []) as Parameters<typeof IdeaBoard>[0]["items"]}
           ideas={all}
           colors={brand.colors}
+          manual={mode === "manuell"}
         />
       ) : ideas.length === 0 && tab !== "neu" ? (
         <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">Hier ist noch nichts.</div>

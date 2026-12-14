@@ -5,7 +5,7 @@ import { currentClient } from "@/lib/content/social";
 import { addDays, dayShort, isoToLocal, isoWeek, localToIso, mondayOf, todayIn } from "@/lib/content/time";
 import type { ContentItem, ContentMember } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { NoClient, PageHeader } from "../shared";
+import { NoClient, PageHeader, PlanTabs } from "../shared";
 
 export const dynamic = "force-dynamic";
 
@@ -160,6 +160,7 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
 
   return (
     <div className="space-y-5 p-4 md:p-6">
+      <PlanTabs current="posting" />
       <PageHeader title="Posting" subtitle={`Auto-Post-Planer · ${client.ig_username ? `@${client.ig_username}` : client.name}`} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">

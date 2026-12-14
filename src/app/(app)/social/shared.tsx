@@ -126,3 +126,16 @@ export function scoreTone(score: number | null) {
   if (score >= 45) return "bg-amber-500";
   return "bg-zinc-600";
 }
+
+/** Planung & Posting share one menu item: switch between the two views. */
+export function PlanTabs({ current }: { current: "planung" | "posting" }) {
+  return (
+    <PillTabs
+      current={current}
+      tabs={[
+        { key: "planung", label: "Wochenplanung", href: "/social/planung" },
+        { key: "posting", label: "Posting", href: "/social/posting" },
+      ]}
+    />
+  );
+}

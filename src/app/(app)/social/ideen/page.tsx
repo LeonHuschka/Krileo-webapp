@@ -4,21 +4,22 @@ import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { QuotedText } from "@/components/content/quoted-text";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
+import { autopilotMode, dueNextWeek } from "@/lib/content/autopilot";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
+import { todayIn } from "@/lib/content/time";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { approveIdea, createOwnIdea, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
+import { approveIdea, createOwnIdea, setAutopilotAction, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
 import { NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
+import { Pipeline } from "./pipeline";
 
 export const dynamic = "force-dynamic";
 // Writing ideas (web search + script) takes a minute or two.
 export const maxDuration = 300;
 
-type Tab = IdeaStatus;
-
-const TABS: { key: Tab; label: string }[] = [
+const TABS: { key: IdeaStatus; label: string }[] = [
   { key: "neu", label: "Zum Prüfen" },
   { key: "freigegeben", label: "Freigegeben" },
   { key: "verworfen", label: "Verworfen" },
@@ -34,13 +35,15 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
       </div>
     );
   }
-  const tab: Tab = TABS.find((t) => t.key === searchParams.s)?.key ?? "neu";
+  const tab = (TABS.find((t) => t.key === searchParams.s)?.key ?? "neu") as IdeaStatus;
   const db = contentDb();
-  const [{ data: nRows }, { data: mRows }, { data: iRows }, ] = await Promise.all([
+  const [{ data: nRows }, { data: mRows }, { data: iRows }, mode] = await Promise.all([
     db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
     db.from("content_members").select("*").eq("client_id", client.id),
     db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
+    autopilotMode(client.id),
   ]);
+  const goal = dueNextWeek(todayIn(client.timezone)).split("-").reverse().slice(0, 2).join(".") + ".";
   const niches = (nRows ?? []) as ContentNiche[];
   const members = (mRows ?? []) as ContentMember[];
   const all = (iRows ?? []) as ContentIdea[];
@@ -61,10 +64,31 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
 
   return (
     <div className="space-y-5 p-4 md:p-6">
-      <Link href="/social" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
-        ← Übersicht
-      </Link>
-      <PageHeader title="Ideen" subtitle="Ideen prüfen, anpassen und freigeben. Im Automatik-Modus brauchst du diese Seite nicht.">
+      <PageHeader
+        title="Ideen"
+        subtitle={
+          mode === "manuell"
+            ? `Manuell: Die Agenten schreiben Ideen, du prüfst und gibst sie unten frei. Dann landen sie bei der Frau (Ziel Fr ${goal}).`
+            : `Automatik: Sobald eine Frau hochlädt, bekommt sie neue, geprüfte Aufträge (Ziel Fr ${goal}). Eigene Ideen kannst du jederzeit unten eingeben.`
+        }
+      >
+        <div className="flex shrink-0 gap-1 rounded-full bg-white/5 p-1">
+          {(["auto", "manuell"] as const).map((m) => (
+            <ActionForm key={m} action={setAutopilotAction} success={m === "auto" ? "Automatik an" : "Auf Manuell gestellt"}>
+              <input type="hidden" name="client_id" value={client.id} />
+              <input type="hidden" name="mode" value={m} />
+              <button
+                disabled={mode === m}
+                className={cn(
+                  "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                  mode === m ? (m === "auto" ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : "text-white/70 hover:bg-white/10",
+                )}
+              >
+                {m === "auto" ? "Automatik" : "Manuell"}
+              </button>
+            </ActionForm>
+          ))}
+        </div>
         <ActionForm action={generateIdeas} success="Neue Ideen sind da">
           <input type="hidden" name="client_id" value={client.id} />
           {niche && <input type="hidden" name="niche_id" value={niche.id} />}
@@ -73,6 +97,8 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           </Button>
         </ActionForm>
       </PageHeader>
+
+      <Pipeline client={client} members={members} niches={niches} />
 
       {approvedItem && (
         <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">

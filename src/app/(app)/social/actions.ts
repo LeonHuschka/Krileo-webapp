@@ -451,7 +451,7 @@ export async function deleteItem(fd: FormData): Promise<ActionResult> {
     if (item && ["veroeffentlicht"].includes(item.status)) throw new Error("Veröffentlichte Videos bleiben für die Auswertung");
     await contentDb().from("content_items").delete().eq("id", str(fd, "id"));
     refresh();
-    redirect("/social");
+    redirect("/social/planung");
   });
 }
 
@@ -864,9 +864,9 @@ export async function saveIdea(fd: FormData): Promise<ActionResult> {
       await rewriteIdea(await clientById(idea.client_id), { ...idea, ...patch } as ContentIdea, str(fd, "comment"));
     }
     if (str(fd, "intent") === "approve") {
-      await approve({ ...idea, ...patch } as ContentIdea, strOrNull(fd, "shoot_due"));
+      const itemId = await approve({ ...idea, ...patch } as ContentIdea, strOrNull(fd, "shoot_due"));
       refresh();
-      redirect("/social");
+      redirect(`/social/ideen?ok=${itemId}`);
     }
     refresh();
   });
@@ -962,7 +962,7 @@ export async function deleteIdea(fd: FormData): Promise<ActionResult> {
     const { error } = await contentDb().from("content_ideas").delete().eq("id", str(fd, "id")).is("item_id", null);
     if (error) throw new Error(error.message);
     refresh();
-    if (str(fd, "back")) redirect("/social");
+    if (str(fd, "back")) redirect("/social/ideen");
   });
 }
 

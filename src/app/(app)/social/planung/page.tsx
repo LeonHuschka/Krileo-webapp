@@ -9,7 +9,7 @@ import type { ContentFormat, ContentItem, ContentKind, ContentMember } from "@/l
 import { KIND_LABEL } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 import { autofillAction, createItem } from "../actions";
-import { Glass, NoClient, PageHeader, PillTabs, STATUS_DOT, StatusBadge } from "../shared";
+import { Glass, NoClient, PageHeader, PillTabs, PlanTabs, STATUS_DOT, StatusBadge } from "../shared";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +67,7 @@ export default async function PlanungPage({ searchParams }: { searchParams: { w?
 
   return (
     <div className="space-y-5 p-4 md:p-6">
+      <PlanTabs current="planung" />
       <PageHeader
         title="Wochenplanung"
         subtitle={

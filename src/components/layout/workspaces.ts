@@ -2,8 +2,11 @@ import {
   Archive,
   CalendarDays,
   ClipboardList,
+  Compass,
   LayoutDashboard,
+  Lightbulb,
   Receipt,
+  Scissors,
   Settings,
   Sparkles,
   Target,
@@ -29,6 +32,8 @@ export type NavItem = {
   mobile?: boolean;
   /** hidden for access "social" */
   agencyOnly?: boolean;
+  /** other paths that belong to this item (highlighted too) */
+  also?: string[];
 };
 
 export type Workspace = {
@@ -70,9 +75,12 @@ export const WORKSPACES: Workspace[] = [
     hsl: "272 85% 66%",
     home: "/social",
     items: [
-      { href: "/social", label: "Übersicht", icon: LayoutDashboard, exact: true, mobile: true },
-      { href: "/social/posting", label: "Kalender", icon: CalendarDays, mobile: true },
-      { href: "/social/vault", label: "Archiv", icon: Archive, mobile: true },
+      { href: "/social", label: "Dashboard", icon: LayoutDashboard, exact: true, mobile: true },
+      { href: "/social/ideen", label: "Ideen", icon: Lightbulb },
+      { href: "/social/planung", label: "Planung & Posting", icon: CalendarDays, mobile: true, also: ["/social/posting"] },
+      { href: "/social/editing", label: "Editing", icon: Scissors, mobile: true },
+      { href: "/social/vault", label: "Vault", icon: Archive, mobile: true },
+      { href: "/social/leitfaden", label: "Leitfaden", icon: Compass },
       { href: "/social/einstellungen", label: "Einstellungen", icon: Settings, agencyOnly: true },
     ],
   },
@@ -86,7 +94,7 @@ export function workspaceFor(pathname: string): Workspace {
 
 export function isActive(item: NavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.href;
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return [item.href, ...(item.also ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));
 }
 
 /** The workspaces a user may use: access "social" only gets Social Media, without its settings. */

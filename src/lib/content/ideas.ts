@@ -121,7 +121,7 @@ Beispiel:
 - Beim Tetrapak: „Hier, an alle Jungen der Generation Alpha: Das trinkt ihr den ganzen Tag.“
 - Am Ende: „Hat dich die Grippewelle auch erwischt? Dann komm zu uns.““
 
-2. edit_notes: für den Cutter, auf Englisch (er spricht kein Deutsch), 3 bis 5 kurze Punkte, sodass er sofort versteht, was er schneiden soll. Der erste Punkt sagt, womit das Video startet (Hook). Text im Bild bleibt deutsch in „…“, mit englischer Bedeutung in Klammern.
+2. edit_notes: für den Cutter, auf Englisch (er spricht kein Deutsch), 3 bis 5 kurze Punkte, sodass er sofort versteht, was er schneiden soll. Der erste Punkt sagt, womit das Video startet (Hook). Text im Bild bleibt deutsch in „…“, mit englischer Bedeutung in Klammern. Schnitt-Stil ist der CapCut-Look: keine Text-Bänder, keine Titel-Balken, keine Namens-/Nischen-Labels, keine Textboxen. Der Hook-Text ist die erste Untertitel-Zeile; Hinweise auf Sticker (Emoji, Foto, ✅/❌) sind gut.
 Beispiel:
 - Hook: start with Tabita holding the 3 products: „Was denkt ihr, wer gewinnt?“ (= Who do you think wins?)
 - Then the iodine test glass by glass, numbered on screen 1, 2, 3; speed up the stirring

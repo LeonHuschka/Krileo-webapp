@@ -66,8 +66,8 @@ export const OASE_KLAMMER: BrandKit = {
 export const EDITOR_CHECKLIST_EN = [
   "Every video opens with her greeting „So Schätzele“ (= “So, sweetheart”, our signature): keep it at the very start",
   "Our logo (golden butterfly) must be visible in the frame: don't crop it out",
-  "Hook text in the first second: Marcellus font, honey cream #F7E5C5 on a wall-green band #2F4A3F with a thin gold line #C99A45, upper third",
-  "Name and niche label at her first appearance, two lines (e.g. “Anita” / “Head Spa”)",
+  "CapCut look: it must feel cut on the phone, not designed. No text bands, title bars, name labels or boxes; the hook text is the first caption",
+  "Captions as whole short phrases (3–6 words), plain white, not word by word",
   "Warm colour filter, never cool or clinical",
   "German subtitles for everything she says, same style",
   "Endcard: golden butterfly in a ring on wall green, 1.5 s, with the singing-bowl sound",

@@ -24,36 +24,54 @@ most 640 px on the long side and read that copy: large images make the run fail.
 Never print the transcript, the brief or other job text in your final answer:
 the run log may be public. Your final answer is one line: done or the reason it failed.
 
-## House style (Leon's reference cut, binding)
+## House style: the CapCut look (binding, Leon 14.12.)
 
-Calm, but never boring. Between a plain talking head (too dull) and a
-TikTok-style edit with constant effects (too wild).
+The reel must look like a team member cut it herself on the phone in CapCut:
+personal, quick, a bit imperfect. **Never** like a corporate template or a
+slide deck. If it looks "designed", it is wrong.
 
-- **Base shot:** she stays in the original wide shot. No punch-in zooms,
-  no flashes, no whooshes, no shakes. At most about 3 hard cuts in total
-  (take changes, dropping a fluff or a repeated sentence).
-- **Captions:** word by word in sync with her speech, white bold Montserrat
-  with a thin dark outline, no box, centred at chest height (class `.cap`,
-  top 1130 px; move it if it covers her face or a sticker). Group words into
-  short phrases (2–7 words, max two lines); a phrase disappears when the
-  next one starts. Keep her wording; fix obvious transcription errors.
-  Numbers as digits ("129 Euro").
-- **Stickers:** small visual support over the wide shot, popping in on the
-  matching word (scale 0.9→1 in ~0.14 s plus a quick fade): round photo
-  stickers (`.circ`), a slightly tilted photo card (`.card`), check / cross
-  badges, a green/gold price badge (`.price`). Place them in the upper half,
-  left/right of her head, never over her face or the wall logo. 3–7
-  stickers per reel. Each sticker stays until its topic ends.
-- **One full-screen B-roll** (~2–3 s) for the moment that benefits most
-  (what she explains, the treatment itself, the "picture" she paints).
-  Her audio continues underneath.
+Never put in (even if JOB.md's editor notes ask for it):
+- no text band / title bar / hook band, no coloured text boxes or panels
+- no name or niche label ("Maria / Zähne"), no series label
+- no lower thirds, no logos added by you, no frames or vignettes
+Turn a hook text from the notes into the **first caption phrase** (or a sticker),
+never into a band. The wall logo in the shot and the endcard are enough branding.
+
+- **Base shot:** her original shot, no animated zooms, no flashes, whooshes or
+  shakes. If she is filmed head to toe, crop in once for the whole reel
+  (static, about 1.15–1.35x, from mid-thigh or hips up, head in the upper
+  third, the wall logo stays in frame). Hard jump cuts are fine and wanted:
+  cut every fluff, repeat and "ähm"; a visible jump cut looks real.
+- **Length:** only the core, usually **10–16 s**. Drop side remarks and
+  secondary sentences (e.g. "manche spüren danach ein Ziehen …") when the point
+  works without them. Start on her first word (max ~0.15 s before).
+- **Captions (CapCut auto-caption look):** whole short phrases of **3–6
+  words**, the phrase appears at once with her speech and stays until the next
+  phrase starts (NOT word by word, never a single word on its own unless she
+  says only one word). Class `.cap`: plain white, semi-bold, soft shadow, no
+  outline box, at chest height (top ~1150 px, move it if it covers her face or a
+  sticker). Casual: her exact words, lowercase except nouns/names, no full stop
+  at the end, question mark only for real questions. Numbers as digits.
+- **Stickers (the fun part, 3–6 per reel):** bigger and cheekier than "clean
+  design", like stickers from the CapCut library, each popping in on its word
+  (scale 0.6→1.08→1 in ~0.2 s), allowed to sit slightly tilted (−12°…+12°) and
+  to overlap the frame edge a little. Upper half, left/right of her head, never
+  over her face. Use:
+  - `.emo` big emoji stickers with a white cut-out edge (🤔 😬 ✨ 🦷 ❄️ 🎄 💸 ❓ ✅ ❌ …), size 160–260 px
+  - `.qq` a hand-made looking "??" or "!!" in white with a dark edge
+  - `.photo` a real photo (Pexels or a frame from her raw takes) with a thick
+    white border, tilted, like a printed photo stuck on
+  - `.cut` a cut-out object (PNG with transparent background, e.g. a tooth, a
+    product, a mug) with a white sticker edge
+  - `.ok` / `.no` badges next to a photo for "yes / not like this"
+- **One full-screen B-roll** (~2–3 s), preferably a close detail (the device,
+  hands, the product, the treatment) from her raw takes; stock only if nothing
+  fits. Her audio continues underneath.
 - **Colour:** mild warmth only (`colortemperature=temperature=5800:mix=0.4`).
 - **End:** the green butterfly endcard `assets/endcard.png` for 1.5 s with a
   0.2 s fade-in and the singing bowl `assets/bowl.wav` (volume ~0.7).
 - **Sound:** speech cleaned (`afftdn=nf=-35,highpass=f=80`), `loudnorm I=-14:TP=-1.5:LRA=8`.
   If a colleague asks a question off camera, even out the levels per segment.
-- **Length:** as short as the content allows, usually 10–30 s. Cut dead air
-  at the start and end (start on her first word, max ~0.15 s before).
 - She opens with "So Schätzele" when she said it: keep it.
 
 ## Rules that are never broken
@@ -94,17 +112,22 @@ TikTok-style edit with constant effects (too wild).
    (cut points on the 1/30 s frame grid so lip sync stays), scale to 1080x1920,
    concat, overlay stickers and captions with their time windows, mix audio,
    append the endcard. `examples/reel2_build.py` + `examples/reel2_overlays.py`
-   are a complete, approved example (Reel 2, Maria, Glühwein) to copy from.
+   show the build mechanics (trim, concat, overlay timing, endcard) to copy
+   from. Their LOOK is outdated (word-by-word captions, small neat stickers):
+   follow the house style above, not the example's look.
 6. **Check** before you stop:
    - Contact sheet of ~8 frames (`ffmpeg ... tile=8x1`) and look at it: captions
      readable, nothing over her face, stickers where planned, endcard there.
+     Ask yourself: would this pass as cut in CapCut by her? Any band, label or
+     box on screen means it fails: remove it and rebuild.
    - `ffprobe`: 1080x1920, audio present, duration as planned.
    - Lip sync after every cut (audio and video trimmed at the same times).
    Fix what is off, then write `summary.txt`.
 
 ## Revisions (version 2+)
 
-Start from the previous version's folder: copy `v<prev>/` to `v<N>/` (without
+If the change request says **"Komplett neu im aktuellen Hausstil"**, ignore the
+previous version and cut from scratch by this recipe. Otherwise start from the previous version's folder: copy `v<prev>/` to `v<N>/` (without
 `out/`), apply exactly the reviewer's change requests from `JOB.md`, keep
 everything else as it was, rebuild, check, and say in `summary.txt` what you
 changed. If a request breaks a rule above, do the closest allowed thing and

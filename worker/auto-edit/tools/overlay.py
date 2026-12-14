@@ -26,9 +26,23 @@ CSS = ''.join([
     font('Jost', 'jost-latin.woff2', 'font-weight:100 900'), font('Jost', 'jost-latin-ext.woff2', 'font-weight:100 900'),
 ]) + '''
 html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}
-/* word-by-word caption: white bold, thin dark outline, no box, chest height */
-.cap{position:absolute;left:60px;right:60px;top:1130px;text-align:center;font:700 62px/1.18 Mont;color:#fff;
- -webkit-text-stroke:3px rgba(0,0,0,.55);paint-order:stroke fill;text-shadow:0 3px 10px rgba(0,0,0,.45)}
+/* CapCut auto-caption look: whole phrase, plain white, semi-bold, soft shadow, chest height */
+.cap{position:absolute;left:70px;right:70px;top:1150px;text-align:center;font:600 56px/1.22 Mont;color:#fff;
+ text-shadow:0 2px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.35)}
+/* white sticker edge for anything cut out (emoji, PNG objects) */
+.edge{filter:drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+/* big emoji sticker, e.g. <div class="emo" style="left:90px;top:330px;transform:rotate(-8deg)">🤔</div> */
+.emo{position:absolute;font:200px/1 'Noto Color Emoji','Apple Color Emoji',sans-serif;
+ filter:drop-shadow(6px 0 0 #fff) drop-shadow(-6px 0 0 #fff) drop-shadow(0 6px 0 #fff) drop-shadow(0 -6px 0 #fff) drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+/* hand-made looking "??" / "!!" */
+.qq{position:absolute;font:900 230px/1 Mont;color:#fff;-webkit-text-stroke:9px #1d1d1d;paint-order:stroke fill;letter-spacing:-12px;
+ filter:drop-shadow(0 10px 16px rgba(0,0,0,.35))}
+/* printed photo stuck on: thick white border, tilt it with style="transform:rotate(-7deg)" */
+.photo{position:absolute;width:320px;height:400px;background:#fff;padding:14px 14px 46px;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+/* cut-out object (transparent PNG) with a white sticker edge */
+.cut{position:absolute;width:320px;filter:drop-shadow(6px 0 0 #fff) drop-shadow(-6px 0 0 #fff) drop-shadow(0 6px 0 #fff) drop-shadow(0 -6px 0 #fff) drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.cut img{width:100%;display:block}
 /* round photo sticker with white ring */
 .circ{position:absolute;width:300px;height:300px;border-radius:50%;overflow:hidden;border:9px solid #fff;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .circ img{width:100%;height:100%;object-fit:cover}

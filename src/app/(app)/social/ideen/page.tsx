@@ -4,25 +4,21 @@ import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { QuotedText } from "@/components/content/quoted-text";
 import { ReelEmbed, embedUrl } from "@/components/content/reel";
-import { autopilotMode, dueNextWeek } from "@/lib/content/autopilot";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import { currentClient } from "@/lib/content/social";
-import { todayIn } from "@/lib/content/time";
 import type { ContentIdea, ContentMember, ContentNiche, IdeaStatus } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { approveIdea, createOwnIdea, setAutopilotAction, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
-import { IdeaBoard } from "./board";
+import { approveIdea, createOwnIdea, deleteIdea, generateIdeas, replaceIdea, setIdeaStatus } from "../actions";
 import { NoClient, PageHeader, PillTabs, fmtNum, inputCls } from "../shared";
 
 export const dynamic = "force-dynamic";
 // Writing ideas (web search + script) takes a minute or two.
 export const maxDuration = 300;
 
-type Tab = IdeaStatus | "board";
+type Tab = IdeaStatus;
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: "board", label: "Übersicht" },
   { key: "neu", label: "Zum Prüfen" },
   { key: "freigegeben", label: "Freigegeben" },
   { key: "verworfen", label: "Verworfen" },
@@ -38,23 +34,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
       </div>
     );
   }
-  const tab: Tab = TABS.find((t) => t.key === searchParams.s)?.key ?? "board";
+  const tab: Tab = TABS.find((t) => t.key === searchParams.s)?.key ?? "neu";
   const db = contentDb();
-  const [{ data: nRows }, { data: mRows }, { data: iRows }, mode, { data: boardRows }] = await Promise.all([
+  const [{ data: nRows }, { data: mRows }, { data: iRows }, ] = await Promise.all([
     db.from("content_niches").select("*").eq("client_id", client.id).order("position"),
     db.from("content_members").select("*").eq("client_id", client.id),
     db.from("content_ideas").select("*").eq("client_id", client.id).order("created_at", { ascending: false }).limit(300),
-    autopilotMode(client.id),
-    db
-      .from("content_items")
-      .select("id, title, status, member_id, idea_id, shoot_due, publish_at, brief")
-      .eq("client_id", client.id)
-      .eq("kind", "reel")
-      .or(`status.neq.veroeffentlicht,publish_at.gte.${new Date(Date.now() - 21 * 86_400_000).toISOString()}`)
-      .order("publish_at", { ascending: true })
-      .limit(300),
   ]);
-  const goal = dueNextWeek(todayIn(client.timezone)).split("-").reverse().slice(0, 2).join(".") + ".";
   const niches = (nRows ?? []) as ContentNiche[];
   const members = (mRows ?? []) as ContentMember[];
   const all = (iRows ?? []) as ContentIdea[];
@@ -67,7 +53,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
     const p = new URLSearchParams();
     const s = "s" in patch ? patch.s : tab;
     const n = "n" in patch ? patch.n : niche?.slug ?? null;
-    if (s && s !== "board") p.set("s", s);
+    if (s && s !== "neu") p.set("s", s);
     if (n) p.set("n", n);
     const q = p.toString();
     return `/social/ideen${q ? `?${q}` : ""}`;
@@ -75,42 +61,17 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
 
   return (
     <div className="space-y-5 p-4 md:p-6">
-      <PageHeader
-        title={tab === "board" ? "Drehaufträge" : "Ideen"}
-        subtitle={
-          tab === "board"
-            ? mode === "manuell"
-              ? `Manuell: Neue Ideen warten auf deine Freigabe, dann gehen sie an die Frau (Ziel Fr ${goal}).`
-              : `Automatik: Sobald eine Frau hochlädt, bekommt sie neue Aufträge (Ziel Fr ${goal}).`
-            : "Ideen prüfen, anpassen und freigeben."
-        }
-      >
-        <div className="flex shrink-0 gap-1 rounded-full bg-white/5 p-1">
-          {(["auto", "manuell"] as const).map((m) => (
-            <ActionForm key={m} action={setAutopilotAction} success={m === "auto" ? "Automatik an" : "Auf Manuell gestellt"}>
-              <input type="hidden" name="client_id" value={client.id} />
-              <input type="hidden" name="mode" value={m} />
-              <button
-                disabled={mode === m}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-medium transition",
-                  mode === m ? (m === "auto" ? "bg-emerald-500 text-white" : "bg-amber-500 text-white") : "text-white/70 hover:bg-white/10",
-                )}
-              >
-                {m === "auto" ? "Automatik" : "Manuell"}
-              </button>
-            </ActionForm>
-          ))}
-        </div>
-        {tab !== "board" && (
-          <ActionForm action={generateIdeas} success="Neue Ideen sind da">
-            <input type="hidden" name="client_id" value={client.id} />
-            {niche && <input type="hidden" name="niche_id" value={niche.id} />}
-            <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
-              <Sparkles /> {niche ? `2 neue für ${niche.name}` : "Neue Ideen schreiben"}
-            </Button>
-          </ActionForm>
-        )}
+      <Link href="/social" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
+        ← Übersicht
+      </Link>
+      <PageHeader title="Ideen" subtitle="Ideen prüfen, anpassen und freigeben. Im Automatik-Modus brauchst du diese Seite nicht.">
+        <ActionForm action={generateIdeas} success="Neue Ideen sind da">
+          <input type="hidden" name="client_id" value={client.id} />
+          {niche && <input type="hidden" name="niche_id" value={niche.id} />}
+          <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
+            <Sparkles /> {niche ? `2 neue für ${niche.name}` : "Neue Ideen schreiben"}
+          </Button>
+        </ActionForm>
       </PageHeader>
 
       {approvedItem && (
@@ -128,10 +89,10 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
           tabs={TABS.map((t) => ({
             ...t,
             href: qs({ s: t.key }),
-            count: t.key === "board" ? undefined : all.filter((i) => i.status === t.key && (!niche || i.niche_id === niche.id)).length,
+            count: all.filter((i) => i.status === t.key && (!niche || i.niche_id === niche.id)).length,
           }))}
         />
-        <div className={cn("flex flex-wrap gap-1.5", tab === "board" && "hidden")}>
+        <div className="flex flex-wrap gap-1.5">
           <Link
             href={qs({ n: null })}
             className={cn("rounded-full px-3 py-1 text-xs", !niche ? "bg-white/20 text-white" : "bg-white/5 text-white/70 hover:bg-white/10")}
@@ -155,17 +116,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
         </div>
       </div>
 
-      {tab === "board" ? (
-        <IdeaBoard
-          client={client}
-          niches={niches}
-          members={members}
-          items={(boardRows ?? []) as Parameters<typeof IdeaBoard>[0]["items"]}
-          ideas={all}
-          colors={brand.colors}
-          manual={mode === "manuell"}
-        />
-      ) : ideas.length === 0 && tab !== "neu" ? (
+      {ideas.length === 0 && tab !== "neu" ? (
         <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">Hier ist noch nichts.</div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">

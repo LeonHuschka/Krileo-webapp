@@ -12,8 +12,12 @@ import {
   disconnectDriveAction,
   disconnectInstagram,
   newVaLink,
+  setAutopilotAction,
   updateClientSettings,
 } from "../actions";
+import { autopilotMode, dueNextWeek } from "@/lib/content/autopilot";
+import { todayIn } from "@/lib/content/time";
+import { cn } from "@/lib/utils";
 import { Glass, PageHeader, PillTabs, inputCls } from "../shared";
 import { FormatsSection, TeamSection } from "./team";
 import { ResearchSection } from "./research";
@@ -38,6 +42,7 @@ export default async function SocialSettingsPage({
   return (
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader title="Einstellungen" subtitle={client ? client.name : "Social Media"} />
+      {client && <AutopilotCard clientId={client.id} timezone={client.timezone} />}
       {client && (
         <PillTabs current={tab} tabs={TABS.map((t) => ({ ...t, href: `/social/einstellungen?tab=${t.key}` }))} />
       )}
@@ -237,5 +242,47 @@ function L({ label, children }: { label: string; children: React.ReactNode }) {
       <span className="text-xs text-muted-foreground">{label}</span>
       {children}
     </label>
+  );
+}
+
+async function AutopilotCard({ clientId, timezone }: { clientId: string; timezone: string }) {
+  const mode = await autopilotMode(clientId);
+  const goal = dueNextWeek(todayIn(timezone)).split("-").reverse().slice(0, 2).join(".") + ".";
+  return (
+    <section className="glass-card flex max-w-5xl flex-col gap-3 rounded-2xl p-4 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p className="font-semibold text-white">Autopilot für neue Drehaufträge</p>
+        <p className="mt-0.5 text-sm text-white/60">
+          {mode === "manuell"
+            ? `Manuell: Die Agenten schreiben Ideen, sie erscheinen in der Übersicht unter „Idee prüfen“. Erst nach deiner Freigabe gehen sie an die Frau (Ziel Fr ${goal}).`
+            : mode === "auto"
+              ? `Automatik: Sobald eine Frau hochlädt, bekommt sie neue, geprüfte Aufträge direkt in ihre App (Ziel Fr ${goal}). Jede hat immer 2 offen.`
+              : "Aus: Es werden keine neuen Aufträge geschrieben."}
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-1 rounded-full bg-white/5 p-1">
+        {(["auto", "manuell", "aus"] as const).map((m) => (
+          <ActionForm key={m} action={setAutopilotAction} success={m === "auto" ? "Automatik an" : m === "manuell" ? "Auf Manuell gestellt" : "Autopilot aus"}>
+            <input type="hidden" name="client_id" value={clientId} />
+            <input type="hidden" name="mode" value={m} />
+            <button
+              disabled={mode === m}
+              className={cn(
+                "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                mode === m
+                  ? m === "auto"
+                    ? "bg-emerald-500 text-white"
+                    : m === "manuell"
+                      ? "bg-amber-500 text-white"
+                      : "bg-white/25 text-white"
+                  : "text-white/70 hover:bg-white/10",
+              )}
+            >
+              {m === "auto" ? "Automatik" : m === "manuell" ? "Manuell" : "Aus"}
+            </button>
+          </ActionForm>
+        ))}
+      </div>
+    </section>
   );
 }

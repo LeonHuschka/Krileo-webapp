@@ -38,7 +38,7 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
   return (
     <div className="space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/social/ideen" className="inline-flex items-center gap-1 text-sm text-white/70 hover:text-white">
+        <Link href="/social" className="inline-flex items-center gap-1 text-sm text-white/70 hover:text-white">
           <ChevronLeft className="h-4 w-4" /> Ideen
         </Link>
         <span className="text-xs text-white/50">

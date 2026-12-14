@@ -1,3 +1,4 @@
+import { autopilotOn } from "@/lib/content/autopilot";
 import { NextResponse, type NextRequest } from "next/server";
 import { listClients } from "@/lib/content/db";
 import { fillIdeas } from "@/lib/content/ideas";
@@ -16,6 +17,11 @@ export async function GET(req: NextRequest) {
   }
   const out: Record<string, unknown> = {};
   for (const client of await listClients()) {
+    // With the autopilot on, the agents write ideas when a woman needs them.
+    if (await autopilotOn(client.id)) {
+      out[client.slug] = "Autopilot";
+      continue;
+    }
     out[client.slug] = await fillIdeas(client, { target: 3 }).catch((e) => ({ saved: 0, errors: [String(e)] }));
   }
   return NextResponse.json(out);

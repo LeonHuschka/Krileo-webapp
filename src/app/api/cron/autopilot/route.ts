@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { contentDb, listClients } from "@/lib/content/db";
 import { autopilotMode, autopilotOn, refillMember, refillQueues, setAutopilot, setAutopilotMode, trendRadar, type AutopilotMode } from "@/lib/content/autopilot";
 import { kickAutopilot } from "@/lib/content/autopilot-kick";
+import { finishStaleUploads } from "@/lib/content/stale";
 import type { ContentClient, ContentMember } from "@/lib/content/types";
 
 /**
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const out: Record<string, unknown> = {};
   for (const client of await listClients()) {
+    await finishStaleUploads(client.id).catch(() => []);
     await trendRadar(client, { fresh: true }).catch(() => "");
     if (!(await autopilotOn(client.id))) {
       out[client.slug] = "aus";

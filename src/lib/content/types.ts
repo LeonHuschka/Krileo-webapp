@@ -15,6 +15,7 @@ export type ContentStatus =
 export type PublishState = "uploading" | "processing" | "publishing" | "done";
 
 export type ContentClient = {
+  use_queued_ideas?: boolean;
   auto_edit_enabled?: boolean;
   id: string;
   name: string;
@@ -154,6 +155,7 @@ export type ContentMetrics = {
 };
 
 export type ContentItem = {
+  slot_selected?: boolean; share_to_feed?: boolean; trial_reel?: boolean;
   id: string;
   client_id: string;
   member_id: string | null;
@@ -246,7 +248,7 @@ export type Shot = {
 
 export type IdeaStatus = "neu" | "freigegeben" | "verworfen";
 
-/** A video idea (written by Claude or by hand), reviewed, then turned into a shoot job. */
+/** A video idea (written by AI or by hand), reviewed, then turned into a shoot job. */
 export type ContentIdea = {
   id: string;
   client_id: string;

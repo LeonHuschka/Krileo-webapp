@@ -47,7 +47,7 @@ export default async function ResearchPage({ searchParams }: { searchParams: { t
   const all = (counts ?? []) as { status: InspoStatus; ai_at: string | null }[];
   const unrated = all.filter((c) => !c.ai_at).length;
   const lastRun = accounts.map((a) => a.last_scraped_at).filter(Boolean).sort().pop();
-  const aiOn = !!process.env.ANTHROPIC_API_KEY;
+  const aiOn = !!process.env.OPENAI_API_KEY;
   const apifyOn = !!(process.env.APIFY_API_TOKEN || process.env.APIFY_TOKEN);
 
   return (
@@ -93,7 +93,7 @@ export default async function ResearchPage({ searchParams }: { searchParams: { t
             </p>
           )}
           {!apifyOn && <p>APIFY_API_TOKEN fehlt – ohne ihn kann nicht gescrapt werden.</p>}
-          {!aiOn && <p>ANTHROPIC_API_KEY fehlt – Reels werden gesammelt, aber nicht von der KI bewertet.</p>}
+          {!aiOn && <p>OPENAI_API_KEY fehlt – Reels werden gesammelt, aber nicht von der KI bewertet.</p>}
         </div>
       )}
 

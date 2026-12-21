@@ -1,7 +1,7 @@
 import "server-only";
 
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import {structured, type InputPart} from "./astra";
+
 import { z } from "zod";
 import type { ContentClient, ContentMember } from "@/lib/content/types";
 
@@ -10,7 +10,7 @@ import type { ContentClient, ContentMember } from "@/lib/content/types";
  * Instagram – and how would the client's team make their own version?
  * Inspiration only: the idea must be re-made, never copied.
  */
-const MODEL = "claude-opus-5-5";
+
 
 export const DEFAULT_BRIEF = `Balance Oase – Zentrum für Wohlbefinden und Schönheit in Metzingen (bei Reutlingen).
 Ein Haus, mehrere selbstständige Spezialistinnen unter einem Dach: Bioresonanz-Analyse (BioScan) und DNA-Analyse mit Ernährungsberatung, 1:1-Ernährungscoaching, Kosmetik und Head Spa, kosmetische Zahnaufhellung und Zahnschmuck, Energie- und Fineline-Tattoos.
@@ -41,14 +41,7 @@ export type ReelForRating = {
   thumbnailUrl: string | null;
 };
 
-let _client: Anthropic | null = null;
-function client(): Anthropic {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY fehlt – KI-Bewertung ist aus");
-  _client ??= new Anthropic();
-  return _client;
-}
-
-async function imageBlock(url: string | null): Promise<Anthropic.ImageBlockParam | null> {
+async function imageBlock(url: string | null): Promise<InputPart | null> {
   if (!url) return null;
   // Instagram's CDN links are signed and short-lived: fetch here and send the bytes.
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
@@ -57,7 +50,7 @@ async function imageBlock(url: string | null): Promise<Anthropic.ImageBlockParam
   const media = (["image/jpeg", "image/png", "image/webp", "image/gif"] as const).find((t) => type.startsWith(t));
   if (!media) return null;
   const data = Buffer.from(await res.arrayBuffer()).toString("base64");
-  return { type: "image", source: { type: "base64", media_type: media, data } };
+  return {type:"input_image", image_url:"data:"+media+";base64,"+data,detail:"high"};
 }
 
 export async function rateReel(
@@ -88,20 +81,13 @@ Bewertung (score): 80–100 = sofort umsetzbar und passt stark; 50–79 = gute I
     .filter(Boolean)
     .join("\n");
 
-  const content: Anthropic.ContentBlockParam[] = [];
+  const content: InputPart[] = [];
   if (img) content.push(img);
   content.push({
-    type: "text",
+    type: "input_text",
     text: `${img ? "Oben das Vorschaubild des Reels. " : ""}Daten zum Reel:\n${facts}\n\nBewerte es für den Kunden.`,
   });
 
-  const res = await client().messages.parse({
-    model: MODEL,
-    max_tokens: 4000,
-    system,
-    output_config: { effort: "low", format: zodOutputFormat(Rating) },
-    messages: [{ role: "user", content }],
-  });
-  if (res.stop_reason === "refusal" || !res.parsed_output) return null;
-  return res.parsed_output;
+  return structured(Rating,system,content,4000);
+
 }

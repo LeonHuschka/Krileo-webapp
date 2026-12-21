@@ -1,5 +1,6 @@
 "use client";
 
+import { FeedEditor, type FeedData, type Asset } from "./feed-editor";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,10 @@ import { cn } from "@/lib/utils";
 export type PlannerPost = {
   id: string;
   title: string;
-  kind: "reel" | "story";
+  kind: "reel" | "story" | "feed";
+  feed?: FeedData;
+  share?: boolean;
+  trial?: boolean;
   status: "freigabe" | "eingeplant" | "veroeffentlicht" | "fehler";
   day: string;
   time: string;
@@ -27,6 +31,9 @@ export type PlannerPost = {
 };
 
 export type ReadyCut = {
+  share?: boolean;
+  trial?: boolean;
+  feed?: undefined;
   id: string;
   title: string;
   kind: "reel" | "story";
@@ -51,6 +58,11 @@ const STATE: Record<PlannerPost["status"], { label: string; cls: string }> = {
 const thumb = (id: string | null) => (id ? `/api/content/thumb/${id}` : null);
 
 export function PlannerView({
+  client,
+  library,
+  defaultDay,
+  defaultTime,
+  cut,
   view,
   days,
   label,
@@ -65,6 +77,11 @@ export function PlannerView({
   freeSlots,
   igConnected,
 }: {
+  client: string;
+  library: Asset[];
+  defaultDay: string;
+  defaultTime: string;
+  cut?: string;
   view: "week" | "month";
   days: string[];
   label: string;
@@ -80,9 +97,18 @@ export function PlannerView({
   igConnected: boolean;
 }) {
   const router = useRouter();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [query, search] = useState("");
+  const [picking, pick] = useState<FreeSlot | null>(null);
+  const [feed, compose] = useState<{ day: string; time: string } | null>(null);
+  function nextSlot(id: string) {
+    const it = ready.find((x) => x.id === id);
+    const slot = freeSlots.find((x) => x.kind === it?.kind);
+    return { id, day: slot?.day ?? defaultDay, time: slot?.time ?? defaultTime };
+  }
   const [onlyUnplanned, setOnlyUnplanned] = useState(true);
-  const [editor, setEditor] = useState<{ id: string; day: string; time: string } | null>(null);
+  const [editor, setEditor] = useState<{ id: string; day: string; time: string } | null>(() =>
+    cut && ready.some((x) => x.id === cut) ? nextSlot(cut) : null,
+  );
   const [fillOpen, setFillOpen] = useState(false);
   const [dragOver, setDragOver] = useState<string | null>(null);
 
@@ -93,14 +119,17 @@ export function PlannerView({
     return m;
   }, [ready, posts]);
 
-  const sidebar = ready.filter((r) => !onlyUnplanned || !r.plannedDay);
+  const sidebar = ready.filter(
+    (r) =>
+      (!onlyUnplanned || !r.plannedDay) && [r.title, r.member, r.id].join(" ").toLowerCase().includes(query.toLowerCase()),
+  );
 
   function openFor(id: string, day: string, time?: string) {
     const it = byId.get(id);
     if (!it) return;
     const slot = freeSlots.find((s) => s.day === day && s.kind === it.kind);
     setEditor({ id, day, time: time ?? slot?.time ?? (it.kind === "story" ? "12:00" : "18:00") });
-    setPicked(null);
+    pick(null);
   }
 
   const dropProps = (day: string, time?: string) => ({
@@ -121,23 +150,54 @@ export function PlannerView({
     <div className="space-y-4">
       {!igConnected && (
         <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-          Instagram ist noch nicht verbunden – eingeplante Posts warten, bis das Konto unter Einstellungen → Verbindungen verbunden ist.
+          Instagram ist nicht verbunden. Du kannst Entwürfe speichern.{" "}
+          <Link className="font-semibold underline" href="/social/einstellungen?tab=verbindungen">
+            Konto verbinden
+          </Link>
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[245px_minmax(0,1fr)]">
         {/* ── Ready cuts ─────────────────────────────────────── */}
-        <aside className="glass-card h-fit space-y-3 rounded-2xl p-3 lg:sticky lg:top-20">
+        <aside id="posting-vault" className="glass-card h-fit space-y-3 rounded-2xl p-3 lg:sticky lg:top-20">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold">Bereit zum Posten</span>
+            <span className="text-sm font-semibold">Vault · {sidebar.length}</span>
             <div className="glass-pill inline-flex rounded-full p-0.5 text-[11px]">
-              <button onClick={() => setOnlyUnplanned(true)} className={cn("rounded-full px-2 py-0.5", onlyUnplanned && "glass-pill-active")}>
+              <button
+                onClick={() => setOnlyUnplanned(true)}
+                className={cn("rounded-full px-2 py-0.5", onlyUnplanned && "glass-pill-active")}
+              >
                 Offen
               </button>
-              <button onClick={() => setOnlyUnplanned(false)} className={cn("rounded-full px-2 py-0.5", !onlyUnplanned && "glass-pill-active")}>
+              <button
+                onClick={() => setOnlyUnplanned(false)}
+                className={cn("rounded-full px-2 py-0.5", !onlyUnplanned && "glass-pill-active")}
+              >
                 Alle
               </button>
             </div>
           </div>
+          <button
+            onClick={() => {
+              compose(picking ?? freeSlots.find((x) => x.kind === "reel") ?? { day: defaultDay, time: defaultTime });
+              pick(null);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-500 px-2 py-2.5 text-sm font-medium hover:bg-violet-400"
+          >
+            <Plus size={16} />
+            Feed-Post / Karussell
+          </button>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            placeholder="Titel, Name oder Request-ID"
+            className="w-full rounded-xl border border-white/10 bg-black/20 p-2 text-xs"
+          />
+          {picking && (
+            <button className="text-xs text-violet-300" onClick={() => pick(null)}>
+              Auswahl für {picking.day.split("-").reverse().join(".")} · {picking.time} ×
+            </button>
+          )}
           {sidebar.length === 0 && <p className="py-6 text-center text-xs text-white/50">Keine fertigen Schnitte offen.</p>}
           <div className="grid max-h-[40vh] grid-cols-2 gap-2 overflow-y-auto pr-1 md:max-h-[70vh]">
             {sidebar.map((r) => (
@@ -145,17 +205,28 @@ export function PlannerView({
                 key={r.id}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/plain", r.id)}
-                onClick={() => setPicked(picked === r.id ? null : r.id)}
+                onClick={() => {
+                  setEditor(picking ? { id: r.id, day: picking.day, time: picking.time } : nextSlot(r.id));
+                  pick(null);
+                }}
                 className={cn(
                   "group relative aspect-[9/16] overflow-hidden rounded-xl border bg-black/40 text-left",
-                  picked === r.id ? "border-violet-400 ring-2 ring-violet-400/60" : "border-white/10",
+                  "border-white/10 hover:border-violet-400",
                 )}
               >
                 {thumb(r.cutFileId) && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={thumb(r.cutFileId)!} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} />
+                  <img
+                    src={thumb(r.cutFileId)!}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    draggable={false}
+                  />
                 )}
-                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/55 px-1.5 text-[9px] uppercase">{r.kind}</span>
+                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/55 px-1.5 text-[9px] uppercase">
+                  {r.kind}
+                </span>
                 {r.plannedDay && (
                   <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-500/80 px-1.5 text-[9px]">
                     {r.plannedDay.slice(8)}.{r.plannedDay.slice(5, 7)}.
@@ -169,7 +240,7 @@ export function PlannerView({
             ))}
           </div>
           <p className="text-[11px] text-white/45">
-            Ins Kalenderfeld ziehen – oder antippen und dann einen freien Platz anklicken.
+            Schnitt auf einen Tag ziehen oder für den nächsten freien Termin antippen.
           </p>
         </aside>
 
@@ -196,10 +267,16 @@ export function PlannerView({
                 <Sparkles className="h-4 w-4" /> Freie Zeiten füllen
               </button>
               <div className="glass-pill inline-flex rounded-full p-1 text-xs">
-                <Link href={weekHref} className={cn("rounded-full px-3 py-1", view === "week" ? "glass-pill-active" : "text-white/75")}>
+                <Link
+                  href={weekHref}
+                  className={cn("rounded-full px-3 py-1", view === "week" ? "glass-pill-active" : "text-white/75")}
+                >
                   Woche
                 </Link>
-                <Link href={monthHref} className={cn("rounded-full px-3 py-1", view === "month" ? "glass-pill-active" : "text-white/75")}>
+                <Link
+                  href={monthHref}
+                  className={cn("rounded-full px-3 py-1", view === "month" ? "glass-pill-active" : "text-white/75")}
+                >
                   Monat
                 </Link>
               </div>
@@ -210,7 +287,9 @@ export function PlannerView({
             <div className="grid grid-cols-1 gap-2 md:grid-cols-7">
               {days.map((d, i) => {
                 const entries = [
-                  ...posts.filter((p) => p.day === d).map((p) => ({ t: p.time, post: p as PlannerPost | null, slot: null as FreeSlot | null })),
+                  ...posts
+                    .filter((p) => p.day === d)
+                    .map((p) => ({ t: p.time, post: p as PlannerPost | null, slot: null as FreeSlot | null })),
                   ...freeSlots.filter((s) => s.day === d).map((s) => ({ t: s.time, post: null, slot: s })),
                 ].sort((a, b) => a.t.localeCompare(b.t));
                 const past = d < today;
@@ -219,7 +298,7 @@ export function PlannerView({
                     key={d}
                     {...dropProps(d)}
                     className={cn(
-                      "space-y-1.5 rounded-xl border p-1.5 md:min-h-[520px]",
+                      "min-w-0 space-y-1.5 rounded-xl border p-1.5 md:min-h-[520px]",
                       d === today ? "border-violet-400/50" : "border-white/5",
                       past && "opacity-60",
                       dragOver === `${d}|` && "bg-violet-500/10",
@@ -238,16 +317,26 @@ export function PlannerView({
                           className={cn("flex w-full gap-1.5 rounded-lg border p-1 text-left", STATE[e.post.status].cls)}
                         >
                           <span className="h-12 w-7 shrink-0 overflow-hidden rounded bg-black/40">
-                            {thumb(e.post.cutFileId) && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={thumb(e.post.cutFileId)!} alt="" className="h-full w-full object-cover" draggable={false} />
+                            {e.post.feed ? (
+                              <Cover file={e.post.feed.files[0]} />
+                            ) : (
+                              thumb(e.post.cutFileId) && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={thumb(e.post.cutFileId)!}
+                                  alt=""
+                                  className="h-full w-full object-cover"
+                                  draggable={false}
+                                />
+                              )
                             )}
                           </span>
                           <span className="min-w-0 text-[11px] leading-tight">
                             <span className="block font-semibold">{e.post.time}</span>
                             <span className="block truncate">{e.post.title}</span>
                             <span className="block truncate text-white/55">
-                              {e.post.kind === "story" ? "Story" : "Reel"} · {STATE[e.post.status].label}
+                              {e.post.kind === "feed" ? "Feed" : e.post.kind === "story" ? "Story" : "Reel"} ·{" "}
+                              {STATE[e.post.status].label}
                             </span>
                           </span>
                         </button>
@@ -256,8 +345,10 @@ export function PlannerView({
                           key={`slot-${n}`}
                           {...dropProps(d, e.slot!.time)}
                           onClick={() => {
-                            if (picked) openFor(picked, d, e.slot!.time);
-                            else toast("Erst links ein fertiges Video antippen");
+                            pick(e.slot!);
+                            setOnlyUnplanned(false);
+                            search("");
+                            document.getElementById("posting-vault")?.scrollIntoView({ block: "nearest" });
                           }}
                           className={cn(
                             "flex h-11 w-full items-center justify-center gap-1 rounded-lg border border-dashed text-[11px] text-white/50 hover:border-violet-400/60 hover:text-violet-200",
@@ -293,7 +384,10 @@ export function PlannerView({
                       dragOver === `${d}|` && "bg-violet-500/10",
                     )}
                   >
-                    <Link href={`${weekHref.split("?")[0]}?view=week&d=${d}`} className="text-xs font-medium hover:underline">
+                    <Link
+                      href={`${weekHref.split("?")[0]}?view=week&d=${d}`}
+                      className="text-xs font-medium hover:underline"
+                    >
                       {Number(d.slice(8))}.
                     </Link>
                     <div className="mt-1 flex flex-wrap gap-1">
@@ -313,9 +407,13 @@ export function PlannerView({
                           )}
                           title={`${p.time} ${p.title}`}
                         >
-                          {thumb(p.cutFileId) && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={thumb(p.cutFileId)!} alt="" className="h-full w-full object-cover" />
+                          {p.feed ? (
+                            <Cover file={p.feed.files[0]} />
+                          ) : (
+                            thumb(p.cutFileId) && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={thumb(p.cutFileId)!} alt="" className="h-full w-full object-cover" />
+                            )
                           )}
                         </button>
                       ))}
@@ -336,8 +434,26 @@ export function PlannerView({
         </section>
       </div>
 
-      {editor && (
+      {(feed || (editor && byId.get(editor.id)?.feed)) && (
+        <FeedEditor
+          connected={igConnected}
+          client={client}
+          library={library}
+          initial={feed ?? { ...(byId.get(editor!.id) as PlannerPost), ...editor! }}
+          close={() => {
+            compose(null);
+            setEditor(null);
+          }}
+          done={() => {
+            compose(null);
+            setEditor(null);
+            router.refresh();
+          }}
+        />
+      )}
+      {editor && byId.has(editor.id) && !byId.get(editor.id)?.feed && (
         <PostEditor
+          connected={igConnected}
           key={editor.id + editor.day + editor.time}
           item={byId.get(editor.id)!}
           day={editor.day}
@@ -374,12 +490,14 @@ function Legend({ cls, label }: { cls: string; label: string }) {
 }
 
 function PostEditor({
+  connected,
   item,
   day,
   time,
   onClose,
   onDone,
 }: {
+  connected: boolean;
   item: PlannerPost | ReadyCut;
   day: string;
   time: string;
@@ -403,16 +521,21 @@ function PostEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {item.title} <span className="text-sm font-normal text-muted-foreground">· {item.member ?? "—"}</span>
           </DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-          <div className="aspect-[9/16] overflow-hidden rounded-xl bg-black">
+          <div className="mx-auto aspect-[9/16] max-h-[45vh] overflow-hidden rounded-xl bg-black">
             {item.cutFileId && (
-              <video src={`/api/content/file/${item.cutFileId}`} controls playsInline className="h-full w-full object-contain" />
+              <video
+                src={`/api/content/file/${item.cutFileId}`}
+                controls
+                playsInline
+                className="h-full w-full object-contain"
+              />
             )}
           </div>
           <form
@@ -425,7 +548,9 @@ function PostEditor({
           >
             <input type="hidden" name="id" value={item.id} />
             {"error" in item && item.error && (
-              <p className="rounded-lg bg-rose-500/15 p-2 text-xs text-rose-200">Instagram hat es nicht genommen: {item.error}</p>
+              <p className="rounded-lg bg-rose-500/15 p-2 text-xs text-rose-200">
+                Instagram hat es nicht genommen: {item.error}
+              </p>
             )}
             {"permalink" in item && item.permalink && (
               <a href={item.permalink} target="_blank" rel="noreferrer" className="block text-sm underline">
@@ -435,11 +560,23 @@ function PostEditor({
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Tag
-                <input type="date" name="day" defaultValue={day} disabled={posted} className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white" />
+                <input
+                  type="date"
+                  name="day"
+                  defaultValue={day}
+                  disabled={posted}
+                  className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white"
+                />
               </label>
               <label className="space-y-1 text-xs text-muted-foreground">
                 Uhrzeit
-                <input type="time" name="time" defaultValue={time} disabled={posted} className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white" />
+                <input
+                  type="time"
+                  name="time"
+                  defaultValue={time}
+                  disabled={posted}
+                  className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white"
+                />
               </label>
             </div>
             <div className="space-y-1 text-xs text-muted-foreground">
@@ -450,10 +587,22 @@ function PostEditor({
                 className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
               />
             </div>
+            {!posted && item.kind === "reel" && (
+              <div className="flex gap-4 text-xs">
+                <label>
+                  <input type="checkbox" name="share" defaultChecked={item.share ?? true} /> Auch im Feed
+                </label>
+                <label>
+                  <input type="checkbox" name="trial" defaultChecked={item.trial} /> Test-Reel
+                </label>
+              </div>
+            )}
+            {!posted && !connected && <p className="text-xs text-amber-300">Zum Einplanen Instagram verbinden.</p>}
             {!posted && (
               <label className="flex items-start gap-2 text-xs">
                 <input type="checkbox" name="legal_ok" defaultChecked={"legal" in item && item.legal} className="mt-0.5" />
-                Video und Caption geprüft: keine Heil- oder Wirkversprechen, Pflichthinweis drin, Einwilligung der Personen im Bild liegt vor.
+                Video und Caption geprüft: keine Heil- oder Wirkversprechen, Pflichthinweis drin, Einwilligung der Personen
+                im Bild liegt vor.
               </label>
             )}
             {!posted && (
@@ -461,14 +610,14 @@ function PostEditor({
                 <button
                   name="approve"
                   value="1"
-                  disabled={pending}
+                  disabled={pending || !connected}
                   className="rounded-full bg-violet-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-60"
                 >
                   {status === "eingeplant" ? "Speichern" : "Freigeben & einplanen"}
                 </button>
                 {status !== "eingeplant" && (
                   <button disabled={pending} className="glass-pill rounded-full px-4 py-1.5 text-sm disabled:opacity-60">
-                    Nur Termin speichern
+                    Entwurf speichern
                   </button>
                 )}
                 {status === "eingeplant" && (
@@ -500,7 +649,10 @@ function PostEditor({
                     Zurückziehen
                   </button>
                 )}
-                <Link href={`/social/video/${item.id}`} className="rounded-full px-3 py-1.5 text-sm text-white/60 hover:text-white">
+                <Link
+                  href={`/social/video/${item.id}`}
+                  className="rounded-full px-3 py-1.5 text-sm text-white/60 hover:text-white"
+                >
                   Video öffnen
                 </Link>
               </div>
@@ -542,7 +694,9 @@ function FillDialog({
           <DialogTitle>Freie Zeiten füllen</DialogTitle>
         </DialogHeader>
         {list.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Keine passenden fertigen Schnitte oder keine freien Plätze in diesem Zeitraum.</p>
+          <p className="text-sm text-muted-foreground">
+            Keine passenden fertigen Schnitte oder keine freien Plätze in diesem Zeitraum.
+          </p>
         ) : (
           <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto">
             {list.map((a, i) => (
@@ -551,7 +705,8 @@ function FillDialog({
                   {a.slot.day.slice(8)}.{a.slot.day.slice(5, 7)}. {a.slot.time}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
-                  {a.cut.kind === "story" ? "📸" : "🎬"} {a.cut.title} <span className="text-white/50">· {a.cut.member ?? "—"}</span>
+                  {a.cut.kind === "story" ? "📸" : "🎬"} {a.cut.title}{" "}
+                  <span className="text-white/50">· {a.cut.member ?? "—"}</span>
                 </span>
                 <button onClick={() => setList(list.filter((_, j) => j !== i))} aria-label="Entfernen">
                   <X className="h-4 w-4 text-white/50" />
@@ -561,7 +716,8 @@ function FillDialog({
           </ul>
         )}
         <p className="text-xs text-muted-foreground">
-          Die Posts landen als „Freigabe fehlt“ im Kalender. Caption prüfen und pro Post freigeben – erst dann gehen sie raus.
+          Die Posts landen als „Freigabe fehlt“ im Kalender. Caption prüfen und pro Post freigeben – erst dann gehen sie
+          raus.
         </p>
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="rounded-full px-3 py-1.5 text-sm text-white/60">
@@ -588,5 +744,13 @@ function FillDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Cover({ file }: { file: Asset }) {
+  return file.path.endsWith(".jpg") ? (
+    <img src={file.url} alt="" className="h-full w-full object-cover" />
+  ) : (
+    <video muted playsInline src={file.url} className="h-full w-full object-cover" />
   );
 }

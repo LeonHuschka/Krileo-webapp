@@ -110,7 +110,7 @@ export async function refreshToken(token: string): Promise<{ token: string; expi
 export async function uploadVideo(
   igUserId: string,
   token: string,
-  p: { kind: ContentKind; caption: string | null; bytes: ArrayBuffer },
+  p: { kind: ContentKind; caption: string | null; share?:boolean; trial?:boolean; bytes: ArrayBuffer },
 ): Promise<string> {
   const form = new URLSearchParams({
     media_type: p.kind === "story" ? "STORIES" : "REELS",
@@ -118,7 +118,8 @@ export async function uploadVideo(
     access_token: token,
   });
   if (p.kind === "reel") {
-    form.set("share_to_feed", "true");
+    form.set("share_to_feed", String(p.share ?? true));
+    if(p.trial) form.set("trial_params",JSON.stringify({graduation_strategy:"SS_PERFORMANCE"}));
     if (p.caption) form.set("caption", p.caption);
   }
   const created = await igFetch<{ id: string; uri?: string }>(`${graphFor(token)}/${igUserId}/media`, {
@@ -204,4 +205,30 @@ export async function mediaMetrics(mediaId: string, kind: ContentKind, token: st
     };
   }
   return null;
+}
+
+export async function createFeedContainer(conn: IgConnection, files: { url: string; video: boolean }[], caption: string, deadline: number) {
+  async function create(params: Record<string,string>) {
+    const body = new URLSearchParams({ ...params, access_token: conn.access_token });
+    const result = await igFetch<{id:string}>(graphFor(conn.access_token)+"/"+conn.ig_user_id+"/media", {method:"POST",body});
+    if (!result.id) throw new Error("Instagram hat keine Medien-ID geliefert");
+    return result.id;
+  }
+  if (files.length === 1 && !files[0].video) return create({image_url:files[0].url,caption});
+  if (files.length < 2 || files.length > 10) throw new Error("Ungültiges Karussell");
+  const children: string[] = [];
+  for (const f of files) {
+    if (Date.now() > deadline - 35000) throw new Error("Zeitlimit beim Hochladen");
+    children.push(await create(f.video ? {media_type:"VIDEO",video_url:f.url,is_carousel_item:"true"} : {image_url:f.url,is_carousel_item:"true"}));
+  }
+  for (const id of children) {
+    while (true) {
+      if (Date.now() > deadline - 35000) throw new Error("Zeitlimit beim Verarbeiten des Karussells");
+      const st = await containerStatus(id,conn.access_token);
+      if (st.code === "FINISHED") break;
+      if (st.code !== "IN_PROGRESS") throw new Error("Instagram konnte ein Karussell-Medium nicht verarbeiten");
+      await new Promise(resolve=>setTimeout(resolve,3000));
+    }
+  }
+  return create({media_type:"CAROUSEL",children:children.join(","),caption});
 }

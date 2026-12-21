@@ -123,8 +123,8 @@ export default async function ContentItemPage({
           <ChevronLeft className="h-4 w-4" /> Editing
         </Link>
       ) : (
-        <Link href="/social/planung" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
-          <ChevronLeft className="h-4 w-4" /> Wochenplanung
+        <Link href="/social/posting" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">
+          <ChevronLeft className="h-4 w-4" /> Posting
         </Link>
       )}
 
@@ -330,6 +330,7 @@ export default async function ContentItemPage({
           <aside className="space-y-4">
             {item.status === "freigabe" && (
               <Box title="Freigabe">
+                <Link className="block rounded-xl bg-violet-500 px-3 py-2 text-center text-sm text-white" href={`/social/posting?cut=${item.id}`}>Im Posting-Planer öffnen</Link>
                 <ActionForm action={approveItem} success="Freigegeben und eingeplant" className="space-y-2">
                   <input type="hidden" name="id" value={item.id} />
                   <label className="flex items-start gap-2 text-xs">

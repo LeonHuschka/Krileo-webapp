@@ -44,7 +44,7 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
         <span className="text-xs text-white/50">
           {n?.name ?? "Ohne Nische"}
           {n && brand.series[n.slug] ? ` · ${brand.series[n.slug]}` : ""}
-          {idea.source === "ai" ? " · von Claude" : ""}
+          {idea.source === "ai" ? " · KI-Idee" : ""}
         </span>
       </div>
 
@@ -146,7 +146,7 @@ export default async function IdeaPage({ params }: { params: { id: string } }) {
                 <Glass className="space-y-2">
                   <textarea
                     name="comment"
-                    placeholder="Was soll Claude ändern? z. B. „Hook direkter, mit Kundinnen-Frage starten“. Claude nimmt dabei alles, was oben steht, als Grundlage."
+                    placeholder="Was soll Astra ändern? z. B. „Hook direkter, mit Kundinnen-Frage starten“. Astra nimmt dabei alles, was oben steht, als Grundlage."
                     className={areaCls}
                   />
                   <Button type="submit" name="intent" value="rewrite" size="sm" variant="outline">

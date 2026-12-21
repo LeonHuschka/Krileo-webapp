@@ -40,7 +40,7 @@ export default async function NischenPage({
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
         title="Leitfaden"
-        subtitle="Pro Nische zwei Anker-Reels als Richtung. Die Baseline bleibt, der Rahmen davor wechselt jedes Mal. Claude nutzt das als Grundlage für die Ideen."
+        subtitle="Pro Nische zwei Anker-Reels als Richtung. Die Baseline bleibt, der Rahmen davor wechselt jedes Mal. Astra nutzt das als Grundlage für die Ideen."
       >
         {niche && !editing && (
           <Button asChild size="sm" variant="outline">

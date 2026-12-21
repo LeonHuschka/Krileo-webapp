@@ -1,3 +1,4 @@
+import { feedBucket, signFeed } from "@/lib/content/feed";
 import { PlannerView, type FreeSlot, type PlannerPost, type ReadyCut } from "@/components/content/planner-view";
 import { contentDb } from "@/lib/content/db";
 import { loadIgConnection } from "@/lib/content/publish";
@@ -5,13 +6,26 @@ import { currentClient } from "@/lib/content/social";
 import { addDays, dayShort, isoToLocal, isoWeek, localToIso, mondayOf, todayIn } from "@/lib/content/time";
 import type { ContentItem, ContentMember } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
-import { NoClient, PageHeader, PlanTabs } from "../shared";
+import { NoClient, PageHeader } from "../shared";
 
 export const dynamic = "force-dynamic";
 
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTHS = [
+  "Januar",
+  "Februar",
+  "März",
+  "April",
+  "Mai",
+  "Juni",
+  "Juli",
+  "August",
+  "September",
+  "Oktober",
+  "November",
+  "Dezember",
+];
 
-export default async function PostingPage({ searchParams }: { searchParams: { view?: string; d?: string } }) {
+export default async function PostingPage({ searchParams }: { searchParams: { view?: string; d?: string; cut?: string } }) {
   const { client } = await currentClient();
   if (!client) {
     return (
@@ -73,8 +87,23 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
   const names = new Map(((mem ?? []) as Pick<ContentMember, "id" | "name">[]).map((m) => [m.id, m.name]));
   const local = (iso: string) => isoToLocal(iso, tz);
 
+  const { data: feedRows, error: feedError } = await db
+    .from("content_feed_posts")
+    .select("*")
+    .eq("client_id", client.id)
+    .neq("status", "archiv");
+  if (feedError) throw new Error("Feed konnte nicht geladen werden");
+  const feeds = feedRows ?? [];
+  const { data: files } = await feedBucket().list(client.id, {
+    limit: 500,
+    sortBy: { column: "created_at", order: "desc" },
+  });
+  const paths = (files ?? []).filter((f) => f.id).map((f) => client.id + "/" + f.name);
+  const inRange = feeds.filter((f) => days.includes(local(f.publish_at).date));
+  const signed = await signFeed(Array.from(new Set<string>([...paths, ...inRange.flatMap((f) => f.paths as string[])])));
+  const asset = (path: string) => ({ path, url: signed.get(path) ?? "" });
   const posts: PlannerPost[] = items
-    .filter((i) => i.publish_at && (i.status !== "freigabe" || i.cut_file_id))
+    .filter((i) => i.publish_at && (i.status !== "freigabe" || (i.cut_file_id && i.slot_selected)))
     .map((i) => {
       const l = local(i.publish_at!);
       return {
@@ -87,6 +116,8 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
         member: names.get(i.member_id ?? "") ?? null,
         area: i.area,
         cutFileId: i.cut_file_id,
+        share: i.share_to_feed,
+        trial: i.trial_reel,
         caption: i.caption,
         legal: i.legal_checked,
         error: i.publish_error,
@@ -95,6 +126,25 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
     })
     .filter((p) => days.includes(p.day));
 
+  for (const f of inRange) {
+    const t = local(f.publish_at);
+    posts.push({
+      id: f.id,
+      title: f.paths.length > 1 ? "Karussell · " + f.paths.length : "Feed-Post",
+      kind: "feed",
+      status: f.status,
+      day: t.date,
+      time: t.time,
+      member: null,
+      area: null,
+      cutFileId: null,
+      caption: f.caption,
+      legal: !!f.approved_at,
+      error: f.error,
+      permalink: f.permalink,
+      feed: { revision: f.revision, files: f.paths.map(asset), locked: !!f.state || f.status === "veroeffentlicht" },
+    });
+  }
   const ready: ReadyCut[] = items
     .filter((i) => i.status === "freigabe" && i.cut_file_id)
     .sort((a, b) => (a.cut_at ?? "").localeCompare(b.cut_at ?? ""))
@@ -105,16 +155,19 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
       member: names.get(i.member_id ?? "") ?? null,
       area: i.area,
       cutFileId: i.cut_file_id,
+      share: i.share_to_feed,
+      trial: i.trial_reel,
       caption: i.caption,
-      plannedDay: i.publish_at ? local(i.publish_at).date : null,
+      plannedDay: i.slot_selected && i.publish_at ? local(i.publish_at).date : null,
     }));
 
   // One reel + one story a day: every day without one has a free slot.
   const taken = new Set(
     items
-      .filter((i) => i.publish_at && (i.status !== "freigabe" || i.cut_file_id))
+      .filter((i) => i.publish_at && (i.status !== "freigabe" || (i.cut_file_id && i.slot_selected)))
       .map((i) => `${local(i.publish_at!).date}|${i.kind}`),
   );
+  for (const f of feeds) taken.add(local(f.publish_at).date + "|reel");
   const now = Date.now() + 5 * 60_000;
   const freeSlots: FreeSlot[] = [];
   for (const d of days) {
@@ -127,7 +180,7 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
   }
 
   // ── Stat tiles ──
-  const scheduled = items.filter((i) => i.status === "eingeplant" && i.publish_at);
+  const scheduled = [...items, ...feeds].filter((i) => i.status === "eingeplant" && i.publish_at);
   const scheduledDays = new Set(scheduled.filter((i) => i.kind === "reel").map((i) => local(i.publish_at!).date));
   let covered = today;
   let coveredDays = 0;
@@ -136,12 +189,15 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
     covered = addDays(covered, 1);
   }
   const nextPost = scheduled.map((i) => i.publish_at!).sort()[0] ?? null;
-  const posted7 = items.filter((i) => i.status === "veroeffentlicht" && i.published_at && Date.now() - Date.parse(i.published_at) < 7 * 86_400_000).length;
-  const needsLook = items.filter((i) => i.status === "fehler" || (i.status === "freigabe" && i.publish_at && i.cut_file_id)).length;
+  const posted7 = [...items, ...feeds].filter(
+    (i) => i.status === "veroeffentlicht" && i.published_at && Date.now() - Date.parse(i.published_at) < 7 * 86_400_000,
+  ).length;
+  const needsLook = [...items, ...feeds].filter((i) => i.status === "fehler" || i.status === "freigabe").length;
 
   // ── Best times: median lift per 2-hour window (reels older than 3 days) ──
   const hs = ((hist ?? []) as { published_at: string | null; metrics: { views?: number | null } | null }[]).filter(
-    (h) => h.published_at && typeof h.metrics?.views === "number" && Date.now() - Date.parse(h.published_at) > 3 * 86_400_000,
+    (h) =>
+      h.published_at && typeof h.metrics?.views === "number" && Date.now() - Date.parse(h.published_at) > 3 * 86_400_000,
   );
   const median = (a: number[]) => {
     const s = [...a].sort((x, y) => x - y);
@@ -160,8 +216,10 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
 
   return (
     <div className="space-y-5 p-4 md:p-6">
-      <PlanTabs current="posting" />
-      <PageHeader title="Posting" subtitle={`Auto-Post-Planer · ${client.ig_username ? `@${client.ig_username}` : client.name}`} />
+      <PageHeader
+        title="Posting"
+        subtitle={`Instagram · ${client.ig_username ? `@${client.ig_username}` : client.name} · ${tz}`}
+      />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Tile label="Eingeplant" value={String(scheduled.length)} />
@@ -175,35 +233,51 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
         <Tile label="Braucht Blick" value={String(needsLook)} tone={needsLook ? "text-amber-300" : undefined} />
       </div>
 
-      <div className="glass-card rounded-2xl p-3">
-        <div className="mb-2 flex items-baseline justify-between">
-          <span className="text-sm font-medium">Beste Uhrzeiten</span>
-          <span className="text-[11px] text-white/45">
-            {hs.length >= 5 ? `Median-Lift je 2-Stunden-Fenster aus ${hs.length} Reels` : "Noch zu wenig gepostete Reels – ab 5 Reels sichtbar"}
-          </span>
-        </div>
-        <div className="grid grid-cols-12 gap-1">
-          {windows.map((x) => (
-            <div key={x.w} className="text-center">
-              <div className="flex h-14 items-end">
-                <div
-                  className={cn(
-                    "w-full rounded-t",
-                    x.lift === null ? "bg-white/5" : x.lift >= 1.2 ? "bg-emerald-500/70" : x.lift < 0.8 ? "bg-rose-500/50" : "bg-sky-500/50",
-                  )}
-                  style={{ height: x.lift === null ? "8%" : `${Math.min(100, Math.max(10, x.lift * 50))}%` }}
-                  title={x.lift === null ? `${x.n} Reels` : `${x.lift.toFixed(1)}× · ${x.n} Reels`}
-                />
+      {hs.length >= 5 && (
+        <div className="glass-card rounded-2xl p-3">
+          <div className="mb-2 flex items-baseline justify-between">
+            <span className="text-sm font-medium">Beste Uhrzeiten</span>
+            <span className="text-[11px] text-white/45">
+              {hs.length >= 5
+                ? `Median-Lift je 2-Stunden-Fenster aus ${hs.length} Reels`
+                : "Noch zu wenig gepostete Reels – ab 5 Reels sichtbar"}
+            </span>
+          </div>
+          <div className="grid grid-cols-12 gap-1">
+            {windows.map((x) => (
+              <div key={x.w} className="text-center">
+                <div className="flex h-14 items-end">
+                  <div
+                    className={cn(
+                      "w-full rounded-t",
+                      x.lift === null
+                        ? "bg-white/5"
+                        : x.lift >= 1.2
+                          ? "bg-emerald-500/70"
+                          : x.lift < 0.8
+                            ? "bg-rose-500/50"
+                            : "bg-sky-500/50",
+                    )}
+                    style={{ height: x.lift === null ? "8%" : `${Math.min(100, Math.max(10, x.lift * 50))}%` }}
+                    title={x.lift === null ? `${x.n} Reels` : `${x.lift.toFixed(1)}× · ${x.n} Reels`}
+                  />
+                </div>
+                <div className={cn("mt-1 text-[10px]", slotHours.has(x.w) ? "text-violet-300" : "text-white/40")}>
+                  {String(x.w * 2).padStart(2, "0")}
+                </div>
               </div>
-              <div className={cn("mt-1 text-[10px]", slotHours.has(x.w) ? "text-violet-300" : "text-white/40")}>
-                {String(x.w * 2).padStart(2, "0")}
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <PlannerView
+        key={view + anchor + (searchParams.cut ?? "")}
+        cut={searchParams.cut}
+        client={client.id}
+        library={paths.map(asset)}
+        defaultDay={addDays(today, 1)}
+        defaultTime={client.reel_time.slice(0, 5)}
         view={view}
         days={days}
         label={label}
@@ -216,7 +290,7 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
         posts={posts}
         ready={ready}
         freeSlots={freeSlots}
-        igConnected={!!ig}
+        igConnected={!!ig && (!ig.expires_at || Date.parse(ig.expires_at) > Date.now())}
       />
     </div>
   );

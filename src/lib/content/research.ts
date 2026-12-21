@@ -213,7 +213,7 @@ export async function addReelByUrl(client: ContentClient, url: string): Promise<
 
 /** AI rating for reels that have none yet. */
 export async function rateNew(client: ContentClient, deadline: number, limit = 20): Promise<number> {
-  if (!process.env.ANTHROPIC_API_KEY) return 0;
+  if (!process.env.OPENAI_API_KEY) return 0;
   const db = contentDb();
   const [{ data: rows }, { data: mem }] = await Promise.all([
     db

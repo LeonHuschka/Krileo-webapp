@@ -8,7 +8,7 @@ import { disconnectDrive, ensureRootFolder, shareFolder } from "@/lib/content/dr
 import { queueEdit } from "@/lib/content/edits";
 import { connectWithToken } from "@/lib/content/instagram";
 import { autofill, itemFromFormat } from "@/lib/content/planning";
-import { igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
+import { loadIgConnection, igIntegrationId, publishDue, saveIgConnection } from "@/lib/content/publish";
 import { localToIso, todayIn } from "@/lib/content/time";
 import { addReelByUrl, rateNew, scrapeClient } from "@/lib/content/research";
 import { englishNotes, fillIdeas, ideaFromText, rewriteIdea } from "@/lib/content/ideas";
@@ -565,10 +565,15 @@ export async function planPost(fd: FormData): Promise<ActionResult> {
     const approve = str(fd, "approve") === "1";
     const patch: Record<string, unknown> = {
       publish_at: localToIso(day, time, client.timezone),
+      slot_selected: true, share_to_feed:fd.get("share") === "on", trial_reel:fd.get("trial")==="on",
       caption,
       legal_checked: caption === item.caption ? item.legal_checked : false,
     };
+    if(item.publish_state || !["freigabe","eingeplant","fehler"].includes(item.status)) throw new Error("Dieser Beitrag kann gerade nicht geändert werden");
+    if((caption?.length??0)>2200) throw new Error("Caption zu lang");
+    if(approve && Date.parse(String(patch.publish_at))<=Date.now()) throw new Error("Bitte eine zukünftige Uhrzeit wählen");
     if (approve) {
+      if(!await loadIgConnection(client.id)) throw new Error("Bitte Instagram zuerst verbinden");
       if (!item.cut_file_id) throw new Error("Es gibt noch keinen fertigen Schnitt");
       if (item.kind === "reel" && !caption) throw new Error("Bitte eine Caption schreiben");
       if (str(fd, "legal_ok") !== "on") throw new Error("Bitte bestätigen, dass die Formulierungen geprüft sind");
@@ -585,7 +590,8 @@ export async function planPost(fd: FormData): Promise<ActionResult> {
       // Caption changed after approval: back to review.
       patch.status = "freigabe";
     }
-    await contentDb().from("content_items").update(patch).eq("id", item.id);
+    const {error}=await contentDb().from("content_items").update(patch).eq("id",item.id).eq("status",item.status).is("publish_state",null).select("id").single();
+    if(error) throw new Error("Bitte den Kalender neu laden");
     refresh();
   });
 }
@@ -596,8 +602,8 @@ export async function unplanPost(fd: FormData): Promise<ActionResult> {
     await requireAdmin();
     await contentDb()
       .from("content_items")
-      .update({ status: "freigabe", publish_state: null, publish_error: null, ig_container_id: null })
-      .eq("id", str(fd, "id"))
+      .update({ status: "freigabe", slot_selected:false, publish_at:null, publish_state: null, publish_error: null, ig_container_id: null })
+      .eq("id", str(fd, "id")).is("publish_state",null)
       .in("status", ["eingeplant", "fehler", "freigabe"]);
     refresh();
   });
@@ -611,7 +617,7 @@ export async function fillSlots(fd: FormData): Promise<ActionResult> {
     const db = contentDb();
     for (const a of list.slice(0, 60)) {
       if (!/^[0-9a-f-]{36}$/.test(a.id) || Number.isNaN(Date.parse(a.iso))) continue;
-      await db.from("content_items").update({ publish_at: new Date(a.iso).toISOString() }).eq("id", a.id).eq("status", "freigabe");
+      await db.from("content_items").update({ slot_selected:true, publish_at: new Date(a.iso).toISOString() }).eq("id", a.id).eq("status", "freigabe");
     }
     refresh();
   });

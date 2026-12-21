@@ -26,7 +26,7 @@ import type { ContentItem } from "@/lib/content/types";
  * "Jetzt posten" button.
  */
 const MAX_ATTEMPTS = 3;
-const EARLY_MS = 60_000;
+
 const STALE_UPLOAD_MS = 15 * 60_000;
 const PROCESSING_TIMEOUT_MS = 45 * 60_000;
 const MAX_BYTES = 400 * 1024 * 1024;
@@ -60,7 +60,7 @@ export async function publishDue(opts: { deadline: number; itemId?: string; forc
     .order("publish_at", { ascending: true })
     .limit(10);
   if (opts.itemId) q = q.eq("id", opts.itemId);
-  else q = q.lte("publish_at", new Date(Date.now() + EARLY_MS).toISOString());
+  else q = q.lte("publish_at", new Date(Date.now()).toISOString());
   const { data } = await q;
   const out: PublishResult[] = [];
   for (const item of (data ?? []) as ContentItem[]) {
@@ -142,7 +142,7 @@ async function publishOne(item: ContentItem, deadline: number): Promise<PublishR
       if (bytes.byteLength > MAX_BYTES) return fail(s, "Video ist größer als 400 MB – bitte kleiner exportieren", true);
       const container = await uploadVideo(conn.ig_user_id, conn.access_token, {
         kind: s.kind,
-        caption: s.caption,
+        caption: s.caption, share:s.share_to_feed, trial:s.trial_reel,
         bytes,
       });
       await update(s.id, { ig_container_id: container, publish_state: "processing" });

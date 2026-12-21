@@ -1,14 +1,12 @@
 import "server-only";
 
-import type Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import {structured, researchWeb} from "./astra";
+
 import { z } from "zod";
 import { brandOf } from "@/lib/content/brand";
 import { contentDb } from "@/lib/content/db";
 import {
-  MODEL,
   REGIONAL,
-  client as claude,
   membersFor,
   nicheBlock,
   occasionsAhead,
@@ -100,35 +98,7 @@ Für jeden Moment eine kurze Notiz:
 ${REGIONAL}
 Sortiere nach Nutzen für die Balance Oase (regional und gerade jetzt zuerst). Keine Einleitung, nur die Liste.`;
 
-  let messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
-  let text = "";
-  for (let turn = 0; turn < 5; turn++) {
-    const res = await claude().messages.create({
-      model: MODEL,
-      max_tokens: 12000,
-      output_config: { effort: "medium" },
-      tools: [
-        {
-          type: "web_search_20260209",
-          name: "web_search",
-          max_uses: 15,
-          user_location: { type: "approximate", city: "Metzingen", region: "Baden-Württemberg", country: "DE", timezone: c.timezone },
-        },
-      ],
-      messages,
-    });
-    // Only the answer after the last search, not the in-between remarks.
-    const lastTool = res.content.map((b) => b.type).lastIndexOf("web_search_tool_result");
-    const answer = res.content
-      .slice(lastTool + 1)
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("");
-    if (answer.trim()) text = answer;
-    if (res.stop_reason !== "pause_turn") break;
-    messages = [...messages, { role: "assistant", content: res.content }];
-  }
-  text = text.trim();
+  const text=await researchWeb(prompt,c.timezone);
   if (text) await setKv(id, { day: today, text } satisfies Radar);
   return text || cached?.text || "";
 }
@@ -181,16 +151,8 @@ ${ideas
     JSON.stringify({ index: k, title: i.title, format: i.format, why_now: i.why_now, request: i.request, edit_notes: i.edit_notes, inspo_url: i.inspo_url, caption: i.caption }),
   )
   .join("\n")}`;
-  const res = await claude().messages.parse({
-    model: MODEL,
-    max_tokens: 8000,
-    system,
-    thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: zodOutputFormat(Verdict) },
-    messages: [{ role: "user", content: user }],
-  });
-  if (res.stop_reason === "refusal" || !res.parsed_output) return [];
-  return res.parsed_output.verdicts;
+  return (await structured(Verdict,system,user,8000)).verdicts;
+
 }
 
 // ── Agent 2 + 3 together: good ideas for one niche ────────────────────
@@ -333,6 +295,22 @@ export async function refillMember(
     return result;
   }
   try {
+    // When switching from review to automatic dispatch, use queued ideas first.
+    if (!dry && mode === "auto" && c.use_queued_ideas) {
+      const {data: queued,error}=await db.from("content_ideas").select("*")
+        .eq("client_id",c.id).eq("member_id",member.id).eq("status","neu").is("item_id",null)
+        .order("created_at",{ascending:false}).limit(OPEN_PER_MEMBER-result.open);
+      if(error) throw error;
+      const due=dueNextWeek(todayIn(c.timezone));
+      for(const idea of (queued??[]) as ContentIdea[]){
+        if(await openNow()>=OPEN_PER_MEMBER) break;
+        const post=await freePostDay(c,addDays(due,Math.max(1,c.shoot_lead_days||2)),[]);
+        await ideaToRequest(idea,{shootDue:due,publishDay:post});
+        result.added.push(idea.title);
+      }
+      result.open=await openNow();
+      if(result.open>=OPEN_PER_MEMBER) return result;
+    }
     const [{ data: nRows }, { data: mRows }, { data: tRows }, { data: iRows }] = await Promise.all([
       db.from("content_niches").select("*").eq("client_id", c.id).order("position"),
       db.from("content_members").select("*").eq("client_id", c.id).eq("active", true),

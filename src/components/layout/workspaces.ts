@@ -77,7 +77,7 @@ export const WORKSPACES: Workspace[] = [
     items: [
       { href: "/social", label: "Dashboard", icon: LayoutDashboard, exact: true, mobile: true },
       { href: "/social/ideen", label: "Ideen", icon: Lightbulb },
-      { href: "/social/planung", label: "Planung & Posting", icon: CalendarDays, mobile: true, also: ["/social/posting"] },
+      { href: "/social/posting", label: "Posting", icon: CalendarDays, mobile: true, also: ["/social/planung"] },
       { href: "/social/editing", label: "Editing", icon: Scissors, mobile: true },
       { href: "/social/vault", label: "Vault", icon: Archive, mobile: true },
       { href: "/social/leitfaden", label: "Leitfaden", icon: Compass },

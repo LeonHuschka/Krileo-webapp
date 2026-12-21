@@ -151,7 +151,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
               <summary className="flex min-h-[180px] cursor-pointer list-none flex-col items-center justify-center gap-2 text-white/70 group-open:min-h-0 group-open:items-start">
                 <Plus className="h-10 w-10 group-open:hidden" />
                 <span className="text-lg font-semibold text-white">Eigene Idee</span>
-                <span className="text-center text-xs text-white/50 group-open:hidden">Nische wählen, Idee in ein paar Sätzen, Claude arbeitet sie aus</span>
+                <span className="text-center text-xs text-white/50 group-open:hidden">Nische wählen, Idee in ein paar Sätzen, Astra arbeitet sie aus</span>
               </summary>
               <ActionForm action={createOwnIdea} className="mt-3 space-y-3">
                 <input type="hidden" name="client_id" value={client.id} />
@@ -176,7 +176,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: { s?: 
                 />
                 <input name="inspo_url" placeholder="Vorbild-Link (optional, Instagram oder TikTok)" className={inputCls} />
                 <Button size="sm" className="bg-violet-500 text-white hover:bg-violet-400">
-                  <Sparkles /> Von Claude ausarbeiten lassen
+                  <Sparkles /> Von Astra ausarbeiten lassen
                 </Button>
                 <p className="text-[11px] text-white/45">Dauert etwa eine halbe Minute, dann öffnet sich die fertige Idee zum Prüfen.</p>
               </ActionForm>

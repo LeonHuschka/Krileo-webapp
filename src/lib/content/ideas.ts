@@ -1,7 +1,7 @@
 import "server-only";
 
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import {structured, researchWeb} from "./astra";
+
 import { z } from "zod";
 import { embedUrl } from "@/components/content/reel";
 import { brandOf } from "@/lib/content/brand";
@@ -13,22 +13,13 @@ import type { ContentClient, ContentIdea, ContentMember, ContentNiche } from "@/
 
 /**
  * Curates video ideas per niche, fully automatic:
- *  1. Claude searches the web: current occasions and headlines, and real
+ *  1. Astra searches the web: current occasions and headlines, and real
  *     viral TikTok / Instagram videos that fit the niche (the inspo).
- *  2. Claude writes finished ideas from that, kept small and simple: a short
+ *  2. Astra writes finished ideas from that, kept small and simple: a short
  *     description for the team member (what she films and says at the start,
  *     in between, at the end) and a few English edit notes for the editor.
  * The agency reviews, edits and approves them on /social/ideen.
  */
-export const MODEL = "claude-opus-5-5";
-
-let _client: Anthropic | null = null;
-export function client(): Anthropic {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY fehlt – Ideen können nicht geschrieben werden");
-  _client ??= new Anthropic();
-  return _client;
-}
-
 // ── Occasions ─────────────────────────────────────────────────────────
 
 /** Recurring occasions (MM-DD ranges) that make a reel timely. */
@@ -154,23 +145,7 @@ Suche im Web und liefere kurze Notizen:
 1. Aktuelle Schlagzeilen, Umfragen und Zahlen (Deutschland, letzte Wochen), die zu dieser Nische passen und bei Frauen 25–65 Interesse wecken. Für jede: der genaue Wortlaut bzw. die Zahl, die Quelle (Medium oder Institut) und die URL. Nur was in den Suchergebnissen wirklich steht.
 2. 3–5 konkrete, erfolgreiche Kurzvideos auf TikTok oder Instagram zu dieser Nische, die sich als Format-Vorbild eignen und die eine Frau mit dem Handy im Laden einfach nachdrehen kann (wenig Schnitt, wenig Text, klare Handlung). Für jedes: die exakte URL (Form tiktok.com/@name/video/ZAHL oder instagram.com/reel/CODE), Account, Aufrufe falls sichtbar, und was daran funktioniert.
 Gib nur URLs an, die du in den Suchergebnissen wirklich gesehen hast. Keine erfundenen Links.`;
-  let messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
-  let text = "";
-  for (let turn = 0; turn < 4; turn++) {
-    const res = await client().messages.create({
-      model: MODEL,
-      max_tokens: 6000,
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6 }],
-      messages,
-    });
-    text += res.content
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("\n");
-    if (res.stop_reason !== "pause_turn") break;
-    messages = [...messages, { role: "assistant", content: res.content }];
-  }
-  return text.trim();
+  return researchWeb(prompt);
 }
 
 function systemPrompt(c: ContentClient): string {
@@ -246,16 +221,7 @@ ${REGIONAL}
 Diese Ideen gibt es schon, nicht wiederholen:
 ${avoid.slice(0, 60).map((t) => `- ${t}`).join("\n") || "(noch keine)"}`;
 
-  const res = await client().messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    system,
-    thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: zodOutputFormat(BatchSchema) },
-    messages: [{ role: "user", content: user }],
-  });
-  if (res.stop_reason === "refusal" || !res.parsed_output) return [];
-  return res.parsed_output.ideas;
+  return (await structured(BatchSchema,system,user,16000)).ideas;
 }
 
 // ── Saving ────────────────────────────────────────────────────────────
@@ -367,7 +333,7 @@ export async function rewriteIdea(c: ContentClient, idea: ContentIdea, comment: 
   const members = (mRows ?? []) as ContentMember[];
   const ms = membersFor(n, members);
   const out = await write(c, n, ms, 1, "", occasionsAhead(todayIn(c.timezone)), [], comment, idea);
-  if (!out[0]) throw new Error("Claude hat keine neue Fassung geliefert");
+  if (!out[0]) throw new Error("Astra hat keine neue Fassung geliefert");
   // Keep who films it unless the new version names someone else.
   const cur = members.find((m) => m.id === idea.member_id);
   const pool = [...(cur ? [cur] : []), ...ms.filter((m) => m !== cur), ...members.filter((m) => m !== cur && !ms.includes(m))];
@@ -395,17 +361,10 @@ const unquoted = (t: string) => t.replace(/„[^“”]*[“”]|"[^"]*"/g, "");
 
 export async function englishNotes(notes: string[]): Promise<string[]> {
   const idx = notes.map((n, i) => (GERMAN.test(unquoted(n)) ? i : -1)).filter((i) => i >= 0);
-  if (!idx.length || !process.env.ANTHROPIC_API_KEY) return notes;
+  if (!idx.length || !process.env.OPENAI_API_KEY) return notes;
   try {
-    const res = await client().messages.parse({
-      model: MODEL,
-      max_tokens: 3000,
-      system:
-        "Translate these video editing notes for an English-speaking video editor into short, clear English. On-screen text in quotes („…“) stays German; add its English meaning in brackets. Return exactly one line per input line, same order.",
-      output_config: { effort: "low", format: zodOutputFormat(z.object({ lines: z.array(z.string()) })) },
-      messages: [{ role: "user", content: JSON.stringify(idx.map((i) => notes[i])) }],
-    });
-    const lines = res.parsed_output?.lines ?? [];
+    const system = "Translate these video editing notes for an English-speaking video editor into short, clear English. On-screen text in quotes („…“) stays German; add its English meaning in brackets. Return exactly one line per input line, same order.";
+    const {lines}=await structured(z.object({lines:z.array(z.string())}),system,JSON.stringify(idx.map(i=>notes[i])),3000);
     if (lines.length !== idx.length) return notes;
     const out = [...notes];
     idx.forEach((i, k) => (out[i] = lines[k].trim() || notes[i]));
@@ -443,16 +402,8 @@ ${niches.map((n) => nicheBlock(n, membersFor(n, members), brand.series[n.slug]))
 
 Idee der Agentur: ${text}
 ${inspoUrl ? `Vorbild-Video: ${inspoUrl}` : "Kein Vorbild-Video angegeben: inspo_url null."}`;
-  const res = await client().messages.parse({
-    model: MODEL,
-    max_tokens: 8000,
-    system: systemPrompt(c),
-    thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: zodOutputFormat(z.object({ idea: IdeaSchema })) },
-    messages: [{ role: "user", content: user }],
-  });
-  const out = res.parsed_output?.idea;
-  if (res.stop_reason === "refusal" || !out) throw new Error("Claude hat keine Idee geliefert, bitte nochmal");
+  const {idea:out}=await structured(z.object({idea:IdeaSchema}),systemPrompt(c),user,10000);
+  if(!out) throw new Error("Astra hat keine Idee geliefert, bitte nochmal");
   // Whoever the idea names, else someone from the chosen niches.
   const pool = niches.flatMap((n) => membersFor(n, members));
   const row = rowFromIdea(c, niches[0], [...pool, ...members.filter((m) => !pool.includes(m))], out);

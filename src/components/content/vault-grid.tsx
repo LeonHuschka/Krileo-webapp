@@ -152,6 +152,7 @@ export function VaultGrid({ jobs }: { jobs: JobCard[] }) {
                         : `Eingeplant ${fmtShort(j.publishAt)}`}
                 </span>
               </div>
+              {j.status==="freigabe"&&<Link href={`/social/posting?cut=${j.id}`} className="block rounded-lg bg-violet-500 px-2 py-2 text-center text-xs text-white">Im Kalender planen</Link>}
               <Link href={`/social/video/${j.id}`} className="block px-2.5 py-2">
                 <div className="truncate text-sm font-medium">{j.title}</div>
                 <div className="truncate text-[11px] text-white/55">

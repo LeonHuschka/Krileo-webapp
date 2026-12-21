@@ -1,4 +1,6 @@
 import "server-only";
+import { CAPTION_STYLE } from "./caption-style";
+import { disclaimerFor, withoutNotices } from "./legal";
 
 import {structured, researchWeb} from "./astra";
 
@@ -80,8 +82,8 @@ export const IdeaSchema = z.object({
     .describe(
       "Für den Cutter, auf Englisch, 3 bis 5 kurze Punkte, sodass er sofort versteht, was er schneiden soll: Hook, Reihenfolge, Text im Bild (deutscher Text in „…“ mit englischer Bedeutung), Stimmung/Musik, Ende.",
     ),
-  caption: z.string().describe("Instagram-Caption auf Deutsch, du-Form, 2–4 kurze Sätze plus 3–5 Hashtags"),
-  legal: z.string().nullable().describe("Pflichthinweis für die Caption, falls die Nische einen verlangt; sonst null"),
+  caption: z.string().describe("Kurze natürliche Caption nach den Stilvorgaben, mit Absätzen und 3–5 Hashtags"),
+  legal: z.string().nullable().describe("Nur bei passendem Thema ein Hinweis, sonst null. Keine internen Anweisungen."),
 });
 
 const BatchSchema = z.object({ ideas: z.array(IdeaSchema) });
@@ -97,7 +99,7 @@ export function nicheBlock(n: ContentNiche, members: ContentMember[], series: st
     n.baseline ? `Baseline (Kern-Shot, darf wiederkommen): ${n.baseline}` : null,
     n.frames.length ? `Bewährte Rahmen: ${n.frames.map((f) => `${f.title}: ${f.text}`).join(" | ")}` : null,
     n.note ? `Hinweis: ${n.note}` : null,
-    n.legal ? `Pflichthinweis: ${n.legal}` : null,
+    n.legal ? `Redaktionelle Vorgabe, nicht in die Caption kopieren: ${n.legal}` : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -165,6 +167,8 @@ Preise, Zahlen und Angaben über die Frauen nur aus den Angaben oben oder der Re
 ${CRAFT}
 
 ${LEGAL}
+
+${CAPTION_STYLE}
 
 Content-Formen zur Auswahl: ${CONTENT_TYPES.filter((t) => t.group === "Reel").map((t) => t.name).join(", ")}.`;
 }
@@ -252,8 +256,8 @@ export function rowFromIdea(c: ContentClient, n: ContentNiche, members: ContentM
     shots: [],
     props: [],
     cutter_notes: idea.edit_notes.map((p) => p.trim()).filter(Boolean).slice(0, 6),
-    caption: idea.caption?.trim() || null,
-    legal: idea.legal?.trim() || n.legal || null,
+    caption: withoutNotices(idea.caption || "") || null,
+    legal: disclaimerFor([idea.title, idea.caption].join(" ")),
     inspo_url: inspoOk,
     inspo_platform: inspoOk ? idea.inspo_platform : null,
     inspo_account: inspoOk ? idea.inspo_account?.replace(/^@/, "") || null : null,

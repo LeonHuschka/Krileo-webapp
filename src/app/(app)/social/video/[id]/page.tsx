@@ -293,7 +293,7 @@ export default async function ContentItemPage({
               </Field>
             </div>
             <Field label={item.kind === "story" ? "Caption (bei Storys nicht sichtbar – optional)" : "Caption"}>
-              <CaptionField defaultValue={item.caption ?? ""} area={item.area} className={inputCls} />
+              <CaptionField defaultValue={item.caption ?? ""} topic={item.title} area={item.area} className={inputCls} />
             </Field>
             <details className="text-sm">
               <summary className="cursor-pointer text-white/60">Weitere Einstellungen</summary>
@@ -335,7 +335,7 @@ export default async function ContentItemPage({
                   <input type="hidden" name="id" value={item.id} />
                   <label className="flex items-start gap-2 text-xs">
                     <input type="checkbox" name="legal_ok" className="mt-0.5" />
-                    Video und Caption geprüft: keine Heil- oder Wirkversprechen, Pflichthinweis drin, Einwilligung der Personen im
+                    Video und Caption geprüft: keine Heil- oder Wirkversprechen, passende Hinweise geprüft, Einwilligung der Personen im
                     Bild liegt vor.
                   </label>
                   <Button type="submit" size="sm" className="w-full">

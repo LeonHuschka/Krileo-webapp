@@ -1,4 +1,5 @@
 import "server-only";
+import { withNotice } from "./legal";
 
 import { contentDb } from "@/lib/content/db";
 import { addDays, localToIso, todayIn } from "@/lib/content/time";
@@ -54,7 +55,7 @@ export async function ideaToRequest(
       .filter((s) => s.who !== "member")
       .map((s) => `${s.who === "cutter" ? "Cutterin" : "Archiv"}: ${s.what}${s.text ? ` · Text: „${s.text}“` : ""}`),
   ].map((text) => ({ text, done: false }));
-  const caption = [idea.caption, idea.legal].filter(Boolean).join("\n\n") || null;
+  const caption = idea.caption ? withNotice(idea.caption, idea.title) : null;
   const { data: item, error } = await db
     .from("content_items")
     .insert({

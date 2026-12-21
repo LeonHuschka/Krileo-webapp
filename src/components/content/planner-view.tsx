@@ -587,6 +587,7 @@ function PostEditor({
                 autoId={item.kind === "reel" ? item.id : undefined}
                 disabled={posted}
                 defaultValue={item.caption ?? ""}
+                topic={item.title}
                 area={item.area}
                 className="block w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-white/[0.035] font-normal focus:outline-none focus:ring-2 focus:ring-violet-400/60 px-3 py-2 text-sm text-white"
               />
@@ -618,8 +619,8 @@ function PostEditor({
                   defaultChecked={"legal" in item && item.legal}
                   className="mt-0.5 shrink-0"
                 />
-                Video und Caption geprüft: keine Heil- oder Wirkversprechen, Pflichthinweis drin, Einwilligung der Personen
-                im Bild liegt vor.
+                Video und Caption geprüft: keine Heil- oder Wirkversprechen, passende Hinweise geprüft, Einwilligung der
+                Personen im Bild liegt vor.
               </label>
             )}
             {!posted && (

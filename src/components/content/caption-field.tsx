@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { suggestCaption } from "@/app/(app)/social/posting/caption";
 import { Sparkles } from "lucide-react";
-import { checkCaption, disclaimerFor } from "@/lib/content/legal";
+import { checkCaption, disclaimerFor, withoutNotices } from "@/lib/content/legal";
 
 /** Caption with a live check against the advertising rules. */
 export function CaptionField({
   defaultValue,
-  area,
+  topic,
   className,
   autoId,
   media,
@@ -16,6 +16,7 @@ export function CaptionField({
 }: {
   defaultValue: string;
   area: string | null;
+  topic?: string;
   className?: string;
   autoId?: string;
   media?: { path: string; url: string }[];
@@ -106,8 +107,8 @@ export function CaptionField({
       serial.current++;
     };
   }, [enabled, signature]);
-  const hits = checkCaption(text);
-  const disclaimer = disclaimerFor(area);
+  const hits = checkCaption(withoutNotices(text));
+  const disclaimer = disclaimerFor([topic, text].join(" "));
   const hasDisclaimer = disclaimer ? text.includes(disclaimer) : true;
 
   return (
@@ -154,7 +155,7 @@ export function CaptionField({
           setNote("");
         }}
         className={className}
-        placeholder="Caption auf Deutsch, Sie-Form. Zum Schluss: wie man einen Termin bekommt (Telefon oder Link in der Bio)."
+        placeholder="Kurzer Einstieg, ein persönlicher Einblick und eine Frage an deine Community …"
       />
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{text.length} / 2200 Zeichen</span>
@@ -178,7 +179,7 @@ export function CaptionField({
         </ul>
       )}
       {!disabled && disclaimer && !hasDisclaimer && (
-        <p className="text-xs text-amber-300">Für diesen Bereich fehlt der Pflichthinweis.</p>
+        <p className="text-xs text-amber-300">Für dieses Thema ist ein Hinweis hinterlegt.</p>
       )}
     </div>
   );

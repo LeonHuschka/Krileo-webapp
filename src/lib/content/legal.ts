@@ -28,20 +28,28 @@ export function checkCaption(text: string | null | undefined): LegalHit[] {
   return hits;
 }
 
-/** Mandatory notes as used on the new website, picked by area. */
-export function disclaimerFor(area: string | null | undefined): string | null {
-  const a = (area ?? "").toLowerCase();
-  if (a.includes("bioresonanz")) {
-    return "Bioresonanz ist ein komplementärmedizinisches Verfahren, wissenschaftlich nicht belegt; sie ersetzt keine ärztliche Diagnose oder Behandlung.";
-  }
-  if (a.includes("dna") || a.includes("ernährung")) {
-    return "Ersetzt keine ärztliche Diagnose oder Behandlung.";
-  }
-  if (a.includes("zahn")) {
-    return "Kosmetische Zahnaufhellung, keine zahnärztliche Behandlung.";
-  }
-  if (a.includes("tattoo") || a.includes("energ")) {
-    return "Hautanalyse und Bioresonanzanalyse ersetzen keine ärztliche Diagnose oder Behandlung.";
-  }
+const notes = {
+  bio: "Bioresonanz ist ein komplementärmedizinisches Verfahren, wissenschaftlich nicht belegt; sie ersetzt keine ärztliche Diagnose oder Behandlung.",
+  dna: "Ersetzt keine ärztliche Diagnose oder Behandlung.",
+  teeth: "Kosmetische Zahnaufhellung, keine zahnärztliche Behandlung.",
+};
+const oldNote = "Hautanalyse und Bioresonanzanalyse ersetzen keine ärztliche Diagnose oder Behandlung.";
+
+// Look at the actual post, not the team member's other services.
+export function withoutNotices(text: string) {
+  for (const note of [...Object.values(notes), oldNote]) text = text.split(note).join("");
+  return text.trim();
+}
+export function disclaimerFor(topic: string | null | undefined): string | null {
+  const text = withoutNotices(topic ?? "");
+  if (/bio[ -]?(resonanz|scan)/i.test(text)) return notes.bio;
+  if (/dna[ -]?(analyse|test|profil)|ernährungs[ -]?analyse/i.test(text)) return notes.dna;
+  if (/zahn[ -]?(aufhellung|bleaching)|zähne aufhellen|bleaching/i.test(text)) return notes.teeth;
   return null;
+}
+export function withNotice(caption: string, context: string) {
+  const body = withoutNotices(caption);
+  const note = disclaimerFor(context + " " + body);
+  const end = note ? "\n\n" + note : "";
+  return body.slice(0, 2200 - end.length).trimEnd() + end;
 }

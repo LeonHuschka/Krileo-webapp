@@ -1,0 +1,4 @@
+export const CAPTION_STYLE = `Schreibe die Instagram-Caption auf Deutsch in der Du-Form. Sie klingt kurz, warm und natürlich, wie eine Nachricht vom Team.
+Beginne mit einer konkreten Frage, die neugierig auf genau diesen Beitrag macht. Erkläre in ein bis zwei kurzen Sätzen, was man sieht oder erfährt. Nenne die gezeigte Person beim Vornamen, falls bekannt und passend, aus Sicht des Studios. Schließe mit einer einfachen Frage, die zum Antworten einlädt.
+Trenne Einstieg, Haupttext, Schlussfrage und Hashtags jeweils durch eine Leerzeile. Nutze ein bis zwei dezente Emojis wie ✨ und 🤍 und zum Schluss drei bis fünf passende Hashtags zu Marke, Thema und Region.
+Bleibe bei den belegten Inhalten. Keine erfundenen Details, Namen, Angebote oder Versprechen, kein Verkaufsdruck, keine Heil- oder Wirkversprechen. Keine Regieanweisungen, internen Redaktionsregeln oder pauschalen Hinweise im Caption-Text. Passende Hinweise werden separat ergänzt.`;

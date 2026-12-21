@@ -28,6 +28,7 @@ export type JobCard = {
   inspoThumb: string | null;
   rawCount: number;
   cutCount: number;
+  archivedCount: number;
   /** Drive id of the first raw take (cover) and of the current final cut */
   coverFileId: string | null;
   cutFileId: string | null;
@@ -102,6 +103,7 @@ export async function loadJobs(clientId: string, statuses: ContentItem["status"]
       inspoUrl: i.inspo_url,
       inspoThumb: i.inspo_id ? inspos.get(i.inspo_id) ?? null : null,
       rawCount: raws.length,
+      archivedCount: versions.filter(e => e.status === "archiviert").length,
       cutCount: mine.filter((u) => u.kind === "cut").length,
       coverFileId: i.cut_file_id ?? done[0]?.drive_file_id ?? raws[0]?.drive_file_id ?? null,
       cutFileId: i.cut_file_id,

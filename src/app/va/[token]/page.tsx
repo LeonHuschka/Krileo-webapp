@@ -19,7 +19,7 @@ export default async function VaPage({ params }: { params: { token: string } }) 
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.18),transparent_60%),linear-gradient(#0b0d12,#0b0d12)] text-white">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <p className="text-xs uppercase tracking-[0.2em] text-violet-300">{client.name}</p>
-        <EditingBoard jobs={jobs} lang="en" hrefBase={`/va/${params.token}/`} token={params.token} />
+        <EditingBoard autoEdit={client.auto_edit_enabled} jobs={jobs} lang="en" hrefBase={`/va/${params.token}/`} token={params.token} />
         <section className="glass-card rounded-2xl p-4 text-sm text-white/70">
           <p className="font-medium text-white">Style guide</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">

@@ -50,18 +50,22 @@ const tab = (j: JobCard) =>
 type Tag = { label: string; cls: string; pulse?: boolean };
 
 /** Small status tags on a card: what Claude is doing, approval, version. */
-function tags(j: JobCard, lang: Lang): Tag[] {
+function tags(j: JobCard, lang: Lang, autoEdit: boolean): Tag[] {
   const de = lang === "de";
   const e = j.edit;
   const out: Tag[] = [];
   const busy = e && (e.status === "wartet" || e.status === "laeuft");
   if (j.status === "gedreht") {
-    if (busy) {
+    if (!autoEdit) {
+      out.push({ label: de ? "Finalen Schnitt hochladen" : "Upload final cut", cls: "bg-sky-600/90" });
+    } else if (busy) {
       out.push({
         label: e!.hasCut ? (de ? `Claude überarbeitet · v${e!.version}` : `Claude revising · v${e!.version}`) : de ? "Claude schneidet" : "Claude cutting",
         cls: "bg-violet-500/85",
         pulse: true,
       });
+    } else if (e?.status === "archiviert" && !e.hasCut) {
+      out.push({ label: de ? "Finalen Schnitt hochladen" : "Upload final cut", cls: "bg-sky-600/90" });
     } else if (e?.status === "fehler") {
       out.push({ label: de ? "Schnitt-Fehler" : "Cut failed", cls: "bg-rose-600/85" });
     } else if (e?.hasCut) {
@@ -88,6 +92,7 @@ export function EditingBoard({
   lang,
   hrefBase,
   token,
+  autoEdit = true,
   showHeader = true,
 }: {
   jobs: JobCard[];
@@ -96,6 +101,7 @@ export function EditingBoard({
   hrefBase: string;
   /** link token for thumbnails on pages without login */
   token?: string;
+  autoEdit?: boolean;
   showHeader?: boolean;
 }) {
   const t = T[lang];
@@ -136,7 +142,7 @@ export function EditingBoard({
       {showHeader && (
         <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{t.title}</h1>
-          <p className="mt-1 text-sm text-white/60">{t.subtitle}</p>
+          <p className="mt-1 text-sm text-white/60">{autoEdit ? t.subtitle : lang === "de" ? "Auto-Cut pausiert. Öffne einen Auftrag und lade den finalen Schnitt hoch." : "Auto-cut paused. Open a request to upload the final edit."}</p>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -208,7 +214,7 @@ export function EditingBoard({
               </div>
               <div className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1">
                 <span className="rounded-full bg-black/50 px-2 py-0.5 text-[10px] uppercase tracking-wide backdrop-blur">{j.kind}</span>
-                {tags(j, lang).map((g) => (
+                {tags(j, lang, autoEdit).map((g) => (
                   <span key={g.label} className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur", g.cls, g.pulse && "animate-pulse")}>
                     {g.label}
                   </span>
@@ -244,7 +250,7 @@ export function EditingBoard({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-medium">{j.title}</span>
-                  {tags(j, lang).map((g) => (
+                  {tags(j, lang, autoEdit).map((g) => (
                     <span key={g.label} className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10px] text-white", g.cls)}>
                       {g.label}
                     </span>

@@ -95,6 +95,7 @@ export function InspoPanel({
  * approved final cuts, then the raw takes.
  */
 export function JobFiles({
+  autoEdit = true,
   item,
   member,
   uploads,
@@ -110,14 +111,17 @@ export function JobFiles({
   token: string;
   lang: Lang;
   barBottom?: string;
+  autoEdit?: boolean;
 }) {
   const de = lang === "de";
   const raws = uploads.filter((u) => u.kind === "raw");
   const cuts = uploads.filter((u) => u.kind === "cut");
+  const archived = edits.filter(e => e.status === "archiviert" && e.drive_file_id);
+  const manual = !autoEdit || (edits[0]?.status === "archiviert" && !edits.some(e => e.status === "fertig"));
   const canEditCuts = ["gedreht", "freigabe"].includes(item.status);
   return (
     <div className="space-y-4">
-      <EditorOutput token={token} itemId={item.id} status={item.status} edits={edits} rawCount={raws.length} lang={lang} barBottom={barBottom} />
+      {!manual && <EditorOutput token={token} itemId={item.id} status={item.status} edits={edits} rawCount={raws.length} lang={lang} barBottom={barBottom} />}
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass-card space-y-3 rounded-3xl p-4 sm:p-5">
@@ -126,19 +130,19 @@ export function JobFiles({
               {de ? "Fertige Schnitte" : "Final cuts"} ({cuts.length})
             </h2>
             <p className="text-xs text-white/50">
-              {de ? "Approved – der neueste wird gepostet" : "Approved – the newest one gets posted"}
+              {de ? "Der neueste Schnitt wird für die Planung verwendet." : "The latest cut is used for scheduling."}
             </p>
           </div>
-          {cuts.length === 0 && (
+          {cuts.length === 0 && !manual && (
             <p className="rounded-xl border border-dashed border-white/15 py-6 text-center text-sm text-white/50">
               {de ? "Noch nichts approved" : "Nothing approved yet"}
             </p>
           )}
           <AssetGallery uploads={[...cuts].reverse()} token={token} itemId={item.id} canDelete={canEditCuts} lang={lang} />
           {canEditCuts && (
-            <details className="text-sm">
+            <details open={manual && !cuts.length} className="text-sm">
               <summary className="cursor-pointer text-xs text-white/50">
-                {de ? "Eigenen Schnitt hochladen (statt Claude)" : "Upload your own cut instead"}
+                {de ? "Finalen Schnitt hochladen" : "Upload your own cut instead"}
               </summary>
               <div className="mt-2">
                 <DropZone
@@ -149,6 +153,20 @@ export function JobFiles({
                   label={de ? "Fertigen Schnitt hier ablegen oder tippen" : "Drop the Instagram cut here or tap"}
                 />
               </div>
+            </details>
+          )}
+          {!!archived.length && (
+            <details className="border-t border-white/10 pt-3 text-sm">
+              <summary className="cursor-pointer text-white/70">
+                {de ? "Schnittarchiv" : "Archived edits"} ({archived.length})
+              </summary>
+              {archived.map(e => (
+                <div key={e.id} className="mt-3 space-y-2">
+                  <p className="text-xs text-white/60">v{e.version} · {e.name}</p>
+                  <video controls playsInline preload="none" className="max-h-80 w-full rounded-xl bg-black"
+                    src={`/api/content/file/${e.drive_file_id}?t=${encodeURIComponent(token)}`} />
+                </div>
+              ))}
             </details>
           )}
         </section>
@@ -238,7 +256,7 @@ export function JobView({
         )}
       </section>
 
-      <JobFiles item={item} member={member} uploads={uploads} edits={edits} token={token} lang={lang} />
+      <JobFiles autoEdit={client.auto_edit_enabled} item={item} member={member} uploads={uploads} edits={edits} token={token} lang={lang} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="glass-card space-y-4 rounded-3xl p-5">

@@ -24,14 +24,16 @@ export default async function EditingPage({ searchParams }: { searchParams: { an
       </div>
     );
   }
-  const manual = searchParams.ansicht === "manuell";
+  const auto = client.auto_edit_enabled !== false;
+  const view = searchParams.ansicht === "archiv" ? "archiv" : !auto || searchParams.ansicht === "manuell" ? "manuell" : "auto";
   const switcher = (
-    <div className="flex shrink-0 gap-1 rounded-full bg-white/5 p-1">
+    <div className="flex flex-wrap gap-1 rounded-full bg-white/5 p-1">
       {([
         ["auto", "Automatik", "/social/editing"],
         ["manuell", "Manuell", "/social/editing?ansicht=manuell"],
-      ] as const).map(([key, label, href]) => {
-        const on = (key === "manuell") === manual;
+        ["archiv", "Archiv", "/social/editing?ansicht=archiv"],
+      ] as const).filter(([key]) => auto || key !== "auto").map(([key, label, href]) => {
+        const on = key === view;
         return (
           <Link
             key={key}
@@ -48,14 +50,36 @@ export default async function EditingPage({ searchParams }: { searchParams: { an
     </div>
   );
 
-  if (manual) {
+  if (view === "archiv") {
+    const jobs = await loadJobs(client.id, ["gedreht", "freigabe", "eingeplant", "veroeffentlicht", "fehler", "geplant"]);
+    const archived = jobs.filter(j => j.archivedCount > 0);
+    return (
+      <div className="space-y-5 p-4 md:p-6">
+        <PageHeader title="Schnittarchiv" subtitle="Öffne einen Auftrag, um frühere Versionen anzusehen oder den finalen Schnitt hochzuladen.">
+          {switcher}
+        </PageHeader>
+        {!archived.length && <p className="text-sm text-white/60">Keine archivierten Schnitte.</p>}
+        <div className="grid gap-3 lg:grid-cols-2">
+          {archived.map(j => (
+            <Link key={j.id} href={`/social/video/${j.id}?tab=videos`} className="glass-card rounded-2xl p-4 hover:bg-white/10">
+              <p className="text-xs text-white/60">{j.member} · {j.archivedCount} {j.archivedCount === 1 ? "Version" : "Versionen"}</p>
+              <p className="my-2 font-semibold">{j.title}</p>
+              <span className="text-sm text-violet-300">{j.status === "gedreht" && !j.cutFileId ? "Finalen Schnitt hochladen →" : "Auftrag öffnen →"}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (view === "manuell") {
     const jobs = await loadJobs(client.id, ["gedreht", "freigabe", "eingeplant", "veroeffentlicht"]);
     return (
       <div className="space-y-5 p-4 md:p-6">
         <PageHeader title="Editing" subtitle="Manuell: alle Videos. Ein Klick öffnet Rohvideos und Schnitt.">
           {switcher}
         </PageHeader>
-        <EditingBoard jobs={jobs} lang="de" hrefBase="/social/video/" />
+        <EditingBoard autoEdit={auto} jobs={jobs} lang="de" hrefBase="/social/video/" />
       </div>
     );
   }

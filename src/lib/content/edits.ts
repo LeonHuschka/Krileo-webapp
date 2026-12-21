@@ -21,6 +21,11 @@ export async function loadEdits(itemId: string): Promise<ContentEdit[]> {
  */
 export async function queueEdit(itemId: string, notes: string | null, by: string | null): Promise<void> {
   const db = contentDb();
+  const { data: item, error: readError } = await db.from("content_items")
+    .select("content_clients!inner(auto_edit_enabled)").eq("id", itemId)
+    .single<{ content_clients: { auto_edit_enabled: boolean } }>();
+  if (readError) throw readError;
+  if (!item.content_clients.auto_edit_enabled) return;
   const edits = await loadEdits(itemId);
   const open = edits.find((e) => e.status === "wartet");
   if (open) {

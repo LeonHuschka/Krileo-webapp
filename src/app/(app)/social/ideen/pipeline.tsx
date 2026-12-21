@@ -76,7 +76,7 @@ export async function Pipeline({ client, members, niches }: { client: ContentCli
             title: i.title,
             color: color(i.idea_id),
             tone: ready ? "done" : e?.status === "fehler" ? "late" : "wait",
-            note: ready ? "Schnitt fertig · in Editing freigeben" : e?.status === "fehler" ? "Schnitt fehlgeschlagen" : "Claude schneidet",
+            note: client.auto_edit_enabled === false || e?.status === "archiviert" ? "Finalen Schnitt hochladen" : ready ? "Schnitt fertig · in Editing freigeben" : e?.status === "fehler" ? "Schnitt fehlgeschlagen" : "Claude schneidet",
           };
         });
       return { m, shoot, cut };

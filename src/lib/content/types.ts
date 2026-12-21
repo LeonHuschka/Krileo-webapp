@@ -15,6 +15,7 @@ export type ContentStatus =
 export type PublishState = "uploading" | "processing" | "publishing" | "done";
 
 export type ContentClient = {
+  auto_edit_enabled?: boolean;
   id: string;
   name: string;
   slug: string;
@@ -213,7 +214,7 @@ export type ContentUpload = {
 };
 
 /** One version of Claude's automatic cut of a video (migration 00031). */
-export type EditStatus = "wartet" | "laeuft" | "fertig" | "fehler";
+export type EditStatus = "wartet" | "laeuft" | "fertig" | "fehler" | "archiviert";
 export type ContentEdit = {
   id: string;
   item_id: string;

@@ -20,6 +20,7 @@ const MACHINE_ROUTES = [
   // editor (/va/<token>) check their own token, no Krileo login.
   "/d/",
   "/va/",
+  "/final/",
   // Video preview images: checks login or link token itself.
   "/api/content/thumb",
   "/api/content/file",

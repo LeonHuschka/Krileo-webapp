@@ -1,12 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { ActionForm } from "@/components/content/action-form";
 import { CopyButton } from "@/components/content/copy-button";
-import { appUrl } from "@/lib/content/db";
+import { appUrl, contentDb } from "@/lib/content/db";
 import { driveStatus } from "@/lib/content/drive";
 import { loadIgConnection } from "@/lib/content/publish";
 import { currentClient } from "@/lib/content/social";
 import {
   connectInstagram,
+  connectFinalEditBot,
   createContentClient,
   createDriveRoot,
   disconnectDriveAction,
@@ -65,6 +66,7 @@ async function Connections({
 }) {
   const drive = await driveStatus().catch(() => ({ connected: false, email: null }));
   const ig = client ? await loadIgConnection(client.id) : null;
+  const group = client ? (await contentDb().from("final_edit_groups").select("chat_id,active,bot_username").eq("client_id", client.id).maybeSingle()).data : null;
   const base = appUrl();
   const cronSql = `select cron.schedule('content-publish', '*/5 * * * *', $$
   select net.http_get(
@@ -76,6 +78,20 @@ $$);`;
 
   return (
     <div className="grid max-w-5xl gap-4 lg:grid-cols-2">
+      {client && group && (
+        <Glass className="space-y-3">
+          <h2 className="font-medium">Telegram · Final Edits</h2>
+          <p className="text-sm">{client.name} · @{group.bot_username} · {group.chat_id}</p>
+          <p className="text-xs text-white/60">Pro gedrehtem Auftrag ohne finalen Schnitt sendet der Bot einen Upload-Link. Nach dem Upload erscheint ein grüner Haken.</p>
+          {group.active ? <p className="text-sm text-emerald-300">Verbunden · Abgleich alle fünf Minuten</p> : (
+            <ActionForm action={connectFinalEditBot} reset success="Telegram verbunden" className="space-y-2">
+              <input type="hidden" name="client_id" value={client.id} />
+              <input name="bot_token" type="password" autoComplete="off" required placeholder="Bot-Token von BotFather" className={inputCls} />
+              <Button size="sm">Verbinden und Requests senden</Button>
+            </ActionForm>
+          )}
+        </Glass>
+      )}
       {driveFlag === "connected" && (
         <p className="rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-300 lg:col-span-2">Google Drive ist verbunden.</p>
       )}

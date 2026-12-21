@@ -966,3 +966,27 @@ export async function deleteIdea(fd: FormData): Promise<ActionResult> {
   });
 }
 
+
+export async function connectFinalEditBot(fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const client = await clientById(str(fd, "client_id"));
+    const token = str(fd, "bot_token");
+    const db = contentDb();
+    const { data: target } = await db.from("final_edit_groups").select("chat_id,bot_username")
+      .eq("client_id", client.id).eq("active", false).maybeSingle();
+    if (!target) throw new Error("Keine offene Telegram-Verbindung");
+    const { tgRequest } = await import("@/lib/content/final-edit");
+    const bot = await tgRequest(token, "getMe", {});
+    if (bot.username !== target.bot_username) throw new Error("Bitte den vorgesehenen Bot verwenden.");
+    const chat = await tgRequest(token, "getChat", { chat_id: target.chat_id });
+    if (chat.id !== target.chat_id || !["group","supergroup","channel"].includes(chat.type)) throw new Error("Gruppe prüfen");
+    const member = await tgRequest(token, "getChatMember", { chat_id: target.chat_id, user_id: bot.id });
+    if (chat.type === "channel" && !member.can_post_messages) throw new Error("Dem Bot fehlt das Recht, Nachrichten zu posten.");
+    if (!["member","administrator"].includes(member.status)) throw new Error("Bitte zuerst den Bot zur Gruppe hinzufügen.");
+    const { error } = await db.from("final_edit_groups").update({ bot_token: token, active: true })
+      .eq("client_id",client.id).eq("active",false).eq("chat_id",chat.id).select("client_id").single();
+    if (error) throw new Error("Verbindung konnte nicht gespeichert werden.");
+    refresh();
+  });
+}

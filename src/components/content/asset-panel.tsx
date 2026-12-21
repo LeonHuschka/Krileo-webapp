@@ -161,7 +161,7 @@ export function DropZone({
   label,
   lang,
 }: {
-  role: "va" | "member";
+  role: "va" | "member" | "final";
   token: string;
   itemId: string;
   label: string;
@@ -174,7 +174,11 @@ export function DropZone({
 
   async function handle(list: File[]) {
     const files = list.filter((f) => f.type.startsWith("video/") || /\.(mov|mp4|m4v)$/i.test(f.name));
-    if (!files.length) return;
+    if (!files.length || busy) return;
+    if (role === "final" && files.length !== 1) {
+      toast.error("Bitte genau ein Video auswählen");
+      return;
+    }
     try {
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
@@ -218,7 +222,7 @@ export function DropZone({
         ref={input}
         type="file"
         accept="video/*"
-        multiple
+        multiple={role !== "final"}
         className="hidden"
         onChange={(e) => handle(Array.from(e.target.files ?? []))}
       />

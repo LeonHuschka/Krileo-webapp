@@ -1,3 +1,4 @@
+import { syncFinalEdits } from "@/lib/content/final-edit";
 import { NextResponse, type NextRequest } from "next/server";
 import { cronAuthorized } from "@/lib/content/cron-auth";
 import { listClients } from "@/lib/content/db";
@@ -18,10 +19,11 @@ export async function GET(req: NextRequest) {
   const deadline = Date.now() + 280_000;
   const finished: string[] = [];
   for (const c of await listClients().catch(() => [])) finished.push(...(await finishStaleUploads(c.id).catch(() => [])));
+  const telegram = syncFinalEdits().catch(() => "error");
   const published = await publishDue({ deadline });
   const metrics = await refreshMetrics(deadline).catch(() => 0);
   // Tokens once an hour is plenty.
   if (new Date().getMinutes() < 5) await refreshIgTokens().catch(() => undefined);
   const autoEdit = await dispatchIfWaiting().catch(() => "error");
-  return NextResponse.json({ published, metrics, finished, autoEdit });
+  return NextResponse.json({ finalEdits: await telegram, published, metrics, finished, autoEdit });
 }

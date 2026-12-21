@@ -1,5 +1,6 @@
 "use server";
 
+import { syncFinalEdits, uploadAccess } from "@/lib/content/final-edit";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
@@ -21,11 +22,16 @@ import type { ContentClient, ContentItem, ContentMember } from "@/lib/content/ty
  *   /va/<token> – video editor (final cuts)
  * Every call re-checks the token and that the video belongs to it.
  */
-type Role = "member" | "va";
+type Role = "member" | "va" | "final";
 
 type Access = { client: ContentClient; item: ContentItem; member: ContentMember | null; who: string };
 
 async function access(role: Role, token: string, itemId: string): Promise<Access> {
+  if (role === "final") {
+    const link = await uploadAccess(token, itemId);
+    if (!link?.open) throw new Error("Dieser Upload ist bereits abgeschlossen oder nicht verfügbar.");
+    return { client: link.client, item: link.item, member: null, who: "Telegram" };
+  }
   const item = await getItem(itemId);
   if (!item) throw new Error("Video nicht gefunden");
   if (role === "member") {
@@ -73,7 +79,7 @@ export async function startUpload(input: {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
     const shot = typeof input.shotIndex === "number" ? `Shot${input.shotIndex + 1}_` : "";
     const name =
-      input.role === "va" ? `SCHNITT_${stamp}_${input.name}` : `ROH_${a.who}_${shot}${stamp}_${input.name}`;
+      input.role !== "member" ? `SCHNITT_${stamp}_${input.name}` : `ROH_${a.who}_${shot}${stamp}_${input.name}`;
     const url = await createUploadSession({
       name,
       mime: input.mime || "video/mp4",
@@ -102,7 +108,18 @@ export async function finishUpload(input: {
       return { ok: false, error: "Datei liegt nicht im richtigen Ordner" };
     }
     const db = contentDb();
-    await db.from("content_uploads").insert({
+    if (input.role === "final") {
+      const { data: saved, error } = await db.rpc("finish_final_edit", {
+        p_key: input.token, p_item: input.itemId, p_file: meta.id, p_name: meta.name,
+        p_mime: meta.mimeType, p_size: Number(meta.size ?? 0), p_folder: a.item.drive_folder_id,
+      });
+      if (error || !saved) throw new Error("Upload nicht übernommen. Bitte lade die Seite neu und prüfe den Status.");
+      revalidatePath("/social", "layout");
+      revalidatePath("/final/[key]", "page");
+      await syncFinalEdits(input.itemId).catch(() => console.warn("Telegram-Abgleich ausstehend"));
+      return { ok: true };
+    }
+    const { error: uploadError } = await db.from("content_uploads").insert({
       item_id: a.item.id,
       kind: input.role === "va" ? "cut" : "raw",
       drive_file_id: meta.id,
@@ -112,9 +129,10 @@ export async function finishUpload(input: {
       uploaded_by: a.who,
       shot_index: input.role === "member" && typeof input.shotIndex === "number" ? input.shotIndex : null,
     });
+    if (uploadError) throw new Error("Upload konnte nicht gespeichert werden");
     const now = new Date().toISOString();
     if (input.role === "va") {
-      await db
+      const { error: cutError } = await db
         .from("content_items")
         .update({
           cut_file_id: meta.id,
@@ -126,7 +144,9 @@ export async function finishUpload(input: {
           note_va: null,
           legal_checked: false,
         })
-        .eq("id", a.item.id);
+        .eq("id", a.item.id).select("id").single();
+      if (cutError) throw new Error("Finaler Schnitt konnte nicht gespeichert werden");
+      await syncFinalEdits(input.itemId).catch(() => console.warn("Telegram-Abgleich ausstehend"));
     } else if (input.last && a.item.status === "geplant") {
       // All files of this selection are up: off to the editor, and Claude starts cutting.
       await db.from("content_items").update({ status: "gedreht", shot_at: now, note_member: null }).eq("id", a.item.id);

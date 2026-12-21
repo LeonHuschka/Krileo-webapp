@@ -521,25 +521,27 @@ function PostEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>
-            {item.title} <span className="text-sm font-normal text-muted-foreground">· {item.member ?? "—"}</span>
-          </DialogTitle>
+      <DialogContent className="max-h-[94dvh] w-[calc(100%-1rem)] max-w-[880px] grid-cols-1 gap-5 overflow-y-auto rounded-2xl p-4 sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:p-6">
+        <DialogHeader className="min-w-0 space-y-1.5 pr-7 text-left">
+          <div className="flex items-center gap-2 text-xs font-medium text-violet-300">
+            <span>{item.kind === "story" ? "Story" : "Reel"}</span>
+            {item.member && <span className="border-l border-white/20 pl-2 text-white/65">{item.member}</span>}
+          </div>
+          <DialogTitle className="break-words text-base leading-snug sm:text-xl">{item.title}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-          <div className="mx-auto aspect-[9/16] max-h-[45vh] overflow-hidden rounded-xl bg-black">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:grid-cols-[32%_minmax(0,1fr)] md:gap-6">
+          <div className="relative mx-auto aspect-[9/16] w-full min-w-0 max-w-[22dvh] overflow-hidden rounded-xl bg-black ring-1 ring-white/10 md:max-w-full">
             {item.cutFileId && (
               <video
                 src={`/api/content/file/${item.cutFileId}`}
                 controls
                 playsInline
-                className="h-full w-full object-contain"
+                className="absolute inset-0 block h-full w-full object-contain"
               />
             )}
           </div>
           <form
-            className="space-y-3"
+            className="min-w-0 space-y-3 [&_input[type=checkbox]]:accent-violet-500"
             onSubmit={(e) => {
               e.preventDefault();
               const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null);
@@ -557,38 +559,40 @@ function PostEditor({
                 Auf Instagram öffnen
               </a>
             )}
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-xs text-muted-foreground">
+            <div className="grid grid-cols-2 gap-3 [color-scheme:dark]">
+              <label className="min-w-0 space-y-1.5 text-xs font-medium text-white/75">
                 Tag
                 <input
                   type="date"
                   name="day"
                   defaultValue={day}
                   disabled={posted}
-                  className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white"
+                  className="block w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-white/[0.035] font-normal focus:outline-none focus:ring-2 focus:ring-violet-400/60 px-2 py-1.5 text-sm text-white"
                 />
               </label>
-              <label className="space-y-1 text-xs text-muted-foreground">
+              <label className="min-w-0 space-y-1.5 text-xs font-medium text-white/75">
                 Uhrzeit
                 <input
                   type="time"
                   name="time"
                   defaultValue={time}
                   disabled={posted}
-                  className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white"
+                  className="block w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-white/[0.035] font-normal focus:outline-none focus:ring-2 focus:ring-violet-400/60 px-2 py-1.5 text-sm text-white"
                 />
               </label>
             </div>
-            <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="min-w-0 space-y-1.5 text-xs font-medium text-white/75">
               {item.kind === "story" ? "Caption (bei Storys nicht sichtbar)" : "Caption"}
               <CaptionField
+                autoId={item.kind === "reel" ? item.id : undefined}
+                disabled={posted}
                 defaultValue={item.caption ?? ""}
                 area={item.area}
-                className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+                className="block w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-white/[0.035] font-normal focus:outline-none focus:ring-2 focus:ring-violet-400/60 px-3 py-2 text-sm text-white"
               />
             </div>
             {!posted && item.kind === "reel" && (
-              <div className="flex gap-4 text-xs">
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm [&_label]:flex [&_label]:items-center [&_label]:gap-2">
                 <label>
                   <input type="checkbox" name="share" defaultChecked={item.share ?? true} /> Auch im Feed
                 </label>
@@ -597,16 +601,29 @@ function PostEditor({
                 </label>
               </div>
             )}
-            {!posted && !connected && <p className="text-xs text-amber-300">Zum Einplanen Instagram verbinden.</p>}
+            {!posted && !connected && (
+              <p className="text-xs text-amber-300">
+                Zum Einplanen{" "}
+                <Link className="underline underline-offset-2" href="/social/einstellungen?tab=verbindungen">
+                  Instagram verbinden
+                </Link>
+                .
+              </p>
+            )}
             {!posted && (
-              <label className="flex items-start gap-2 text-xs">
-                <input type="checkbox" name="legal_ok" defaultChecked={"legal" in item && item.legal} className="mt-0.5" />
+              <label className="flex items-start gap-2 text-xs leading-relaxed text-white/75">
+                <input
+                  type="checkbox"
+                  name="legal_ok"
+                  defaultChecked={"legal" in item && item.legal}
+                  className="mt-0.5 shrink-0"
+                />
                 Video und Caption geprüft: keine Heil- oder Wirkversprechen, Pflichthinweis drin, Einwilligung der Personen
                 im Bild liegt vor.
               </label>
             )}
             {!posted && (
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
                 <button
                   name="approve"
                   value="1"

@@ -1,4 +1,5 @@
 "use client";
+import { CaptionField } from "./caption-field";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -302,13 +303,11 @@ export function FeedEditor({
                   required
                 />
               </div>
-              <textarea
+              <CaptionField
                 disabled={locked}
-                name="caption"
-                rows={4}
-                maxLength={2200}
-                placeholder="Caption"
+                media={parts}
                 defaultValue={initial.caption ?? ""}
+                area={null}
                 className={field}
               />
               {initial.permalink && (

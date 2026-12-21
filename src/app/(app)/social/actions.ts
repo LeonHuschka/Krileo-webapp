@@ -88,11 +88,15 @@ export async function updateClientSettings(fd: FormData): Promise<ActionResult> 
       ig_username: strOrNull(fd, "ig_username")?.replace(/^@/, "") ?? null,
       va_email: vaEmail,
       reel_time: str(fd, "reel_time") || "18:00",
-      story_time: str(fd, "story_time") || "12:00",
+      story_time: str(fd, "story_time") || client.story_time,
+      second_reel_time: client.second_reel_time ? str(fd,"second_reel_time") || client.second_reel_time : null,
       shoot_lead_days: Math.max(0, Math.min(14, Number(str(fd, "shoot_lead_days")) || 3)),
       coordinator_phone: strOrNull(fd, "coordinator_phone"),
     };
-    await contentDb().from("content_clients").update(patch).eq("id", client.id);
+    if (patch.second_reel_time && patch.second_reel_time >= patch.reel_time)
+      throw new Error("Die erste Reel-Uhrzeit muss vor der zweiten liegen.");
+    const {error} = await contentDb().from("content_clients").update(patch).eq("id", client.id);
+    if (error) throw new Error("Zeiten konnten nicht gespeichert werden.");
     if (vaEmail && vaEmail !== client.va_email && client.drive_root_id) {
       await shareFolder(client.drive_root_id, vaEmail);
     }

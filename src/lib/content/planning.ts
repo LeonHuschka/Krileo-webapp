@@ -1,4 +1,5 @@
 import "server-only";
+import { dailySlots, remainingSlots } from "./posting-slots";
 
 import { contentDb } from "@/lib/content/db";
 import { addDays, localToIso, isoToLocal, todayIn } from "@/lib/content/time";
@@ -11,8 +12,8 @@ import type {
 } from "@/lib/content/types";
 
 /**
- * Fills every free Reel/Story slot of the next `days` days: one Reel and
- * one Story per day. Rotation: the member who was planned least recently
+ * Fills every free Reel/Story slot of the next `days` days: using the client’s
+ * posting times. Rotation: the member who was planned least recently
  * goes next, with a format of the right kind she has used least often.
  * Leon only adjusts what he wants to change.
  */
@@ -36,11 +37,15 @@ export async function autofill(client: ContentClient, days = 7, startYmd?: strin
   const its = (items ?? []) as Pick<ContentItem, "id" | "member_id" | "format_id" | "kind" | "publish_at" | "created_at">[];
   if (!ms.length || !fs.length) return 0;
 
-  const taken = new Set<string>();
+  const slots = dailySlots(client);
+  const taken = new Map<string, typeof slots>();
   const lastUse = new Map<string, number>(); // member → last planned time
   const formatUse = new Map<string, number>(); // member|format → count
   for (const it of its) {
-    if (it.publish_at) taken.add(`${isoToLocal(it.publish_at, tz).date}|${it.kind}`);
+    if (it.publish_at) {
+      const { date, time } = isoToLocal(it.publish_at, tz);
+      taken.set(date, [...(taken.get(date) ?? []), { kind: it.kind, time }]);
+    }
     const t = Date.parse(it.publish_at ?? it.created_at);
     if (it.member_id) lastUse.set(it.member_id, Math.max(lastUse.get(it.member_id) ?? 0, t));
     if (it.member_id && it.format_id) {
@@ -51,8 +56,7 @@ export async function autofill(client: ContentClient, days = 7, startYmd?: strin
 
   const rows: Partial<ContentItem>[] = [];
   for (let d = start; d < end; d = addDays(d, 1)) {
-    for (const kind of ["reel", "story"] as ContentKind[]) {
-      if (taken.has(`${d}|${kind}`)) continue;
+    for (const {kind,time} of remainingSlots(slots, taken.get(d) ?? [])) {
       const member = [...ms].sort(
         (a, b) => (lastUse.get(a.id) ?? 0) - (lastUse.get(b.id) ?? 0) || a.position - b.position,
       )[0];
@@ -61,11 +65,11 @@ export async function autofill(client: ContentClient, days = 7, startYmd?: strin
       const format = options.sort(
         (a, b) => (formatUse.get(`${member.id}|${a.id}`) ?? 0) - (formatUse.get(`${member.id}|${b.id}`) ?? 0),
       )[0];
-      const publishAt = localToIso(d, kind === "reel" ? client.reel_time : client.story_time, tz);
+      const publishAt = localToIso(d, time, tz);
       rows.push(itemFromFormat(client, member, format, kind, d, publishAt));
       lastUse.set(member.id, Date.parse(publishAt));
       formatUse.set(`${member.id}|${format.id}`, (formatUse.get(`${member.id}|${format.id}`) ?? 0) + 1);
-      taken.add(`${d}|${kind}`);
+
     }
   }
   if (!rows.length) return 0;

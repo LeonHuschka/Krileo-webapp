@@ -1,3 +1,4 @@
+import { dailySlots, remainingSlots } from "@/lib/content/posting-slots";
 import { feedBucket, signFeed } from "@/lib/content/feed";
 import { PlannerView, type FreeSlot, type PlannerPost, type ReadyCut } from "@/components/content/planner-view";
 import { contentDb } from "@/lib/content/db";
@@ -161,19 +162,20 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
       plannedDay: i.slot_selected && i.publish_at ? local(i.publish_at).date : null,
     }));
 
-  // One reel + one story a day: every day without one has a free slot.
-  const taken = new Set(
-    items
-      .filter((i) => i.publish_at && (i.status !== "freigabe" || (i.cut_file_id && i.slot_selected)))
-      .map((i) => `${local(i.publish_at!).date}|${i.kind}`),
-  );
-  for (const f of feeds) taken.add(local(f.publish_at).date + "|reel");
+  const slots = dailySlots(client);
+  const booked = new Map<string, typeof slots>();
+  function occupy(iso: string, kind: "reel" | "story") {
+    const { date, time } = local(iso);
+    booked.set(date, [...(booked.get(date) ?? []), { kind, time }]);
+  }
+  for (const i of items) {
+    if (i.publish_at && (i.status !== "freigabe" || (i.cut_file_id && i.slot_selected))) occupy(i.publish_at, i.kind);
+  }
+  for (const f of feeds) occupy(f.publish_at, "reel");
   const now = Date.now() + 5 * 60_000;
   const freeSlots: FreeSlot[] = [];
   for (const d of days) {
-    for (const kind of ["reel", "story"] as const) {
-      if (taken.has(`${d}|${kind}`)) continue;
-      const time = kind === "reel" ? client.reel_time : client.story_time;
+    for (const { kind, time } of remainingSlots(slots, booked.get(d) ?? [])) {
       const iso = localToIso(d, time, tz);
       if (Date.parse(iso) > now) freeSlots.push({ day: d, time, kind, iso });
     }
@@ -181,10 +183,16 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
 
   // ── Stat tiles ──
   const scheduled = [...items, ...feeds].filter((i) => i.status === "eingeplant" && i.publish_at);
-  const scheduledDays = new Set(scheduled.filter((i) => i.kind === "reel").map((i) => local(i.publish_at!).date));
+  const target = slots.filter((s) => s.kind === "reel").length;
+  const scheduledDays = new Map<string, number>();
+  for (const item of scheduled) {
+    if (item.kind !== "reel") continue;
+    const day = local(item.publish_at!).date;
+    scheduledDays.set(day, (scheduledDays.get(day) ?? 0) + 1);
+  }
   let covered = today;
   let coveredDays = 0;
-  while (scheduledDays.has(covered)) {
+  while ((scheduledDays.get(covered) ?? 0) >= target) {
     coveredDays++;
     covered = addDays(covered, 1);
   }
@@ -210,7 +218,7 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
       .map((h) => (base ? (h.metrics!.views as number) / base : 0));
     return { w, n: lifts.length, lift: lifts.length >= 3 ? median(lifts) : null };
   });
-  const slotHours = new Set([client.reel_time, client.story_time].map((t) => Math.floor(Number(t.slice(0, 2)) / 2)));
+  const slotHours = new Set(slots.map(({ time }) => Math.floor(Number(time.slice(0, 2)) / 2)));
 
   const fmtNext = nextPost ? `${dayShort(local(nextPost).date)} ${local(nextPost).time}` : "–";
 
@@ -218,7 +226,7 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
     <div className="space-y-5 p-4 md:p-6">
       <PageHeader
         title="Posting"
-        subtitle={`Instagram · ${client.ig_username ? `@${client.ig_username}` : client.name} · ${tz}`}
+        subtitle={`Instagram · ${client.ig_username ? `@${client.ig_username}` : client.name} · ${tz}${client.second_reel_time ? " · 2 Reels täglich" : ""}`}
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -277,7 +285,7 @@ export default async function PostingPage({ searchParams }: { searchParams: { vi
         client={client.id}
         library={paths.map(asset)}
         defaultDay={addDays(today, 1)}
-        defaultTime={client.reel_time.slice(0, 5)}
+        defaultTime={(client.second_reel_time ? slots[0].time : client.reel_time).slice(0, 5)}
         view={view}
         days={days}
         label={label}

@@ -206,12 +206,17 @@ $$);`;
             <L label="E-Mail der VA (Drive-Zugriff)">
               <input name="va_email" type="email" defaultValue={client.va_email ?? ""} className={inputCls} />
             </L>
-            <L label="Reel-Uhrzeit">
+            {client.second_reel_time && (
+              <L label="Reel 1 · Uhrzeit">
+                <input name="second_reel_time" type="time" required defaultValue={client.second_reel_time} className={inputCls} />
+              </L>
+            )}
+            <L label={client.second_reel_time ? "Reel 2 · Uhrzeit" : "Reel-Uhrzeit"}>
               <input name="reel_time" type="time" defaultValue={client.reel_time} className={inputCls} />
             </L>
-            <L label="Story-Uhrzeit">
+            {!client.second_reel_time && <L label="Story-Uhrzeit">
               <input name="story_time" type="time" defaultValue={client.story_time} className={inputCls} />
-            </L>
+            </L>}
             <L label="Drehen … Tage vor dem Posten">
               <input name="shoot_lead_days" type="number" min={0} max={14} defaultValue={client.shoot_lead_days} className={inputCls} />
             </L>

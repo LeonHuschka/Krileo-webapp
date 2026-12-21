@@ -27,6 +27,7 @@ export type ContentClient = {
   drive_root_id: string | null;
   drive_root_url: string | null;
   reel_time: string;
+  second_reel_time?: string | null;
   story_time: string;
   shoot_lead_days: number;
   coordinator_phone: string | null;

@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
   const title = job.item.title.replace(/[^\w.\-äöüÄÖÜß ]+/g, "_").replace(/\s+/g, "_").slice(0, 60);
   const url = await createUploadSession({
-    name: `CLAUDE_v${job.edit.version}_${stamp}_${title}.mp4`,
+    name: `AUTOCUT_v${job.edit.version}_${stamp}_${title}.mp4`,
     mime: "video/mp4",
     size,
     parentId: job.item.drive_folder_id,

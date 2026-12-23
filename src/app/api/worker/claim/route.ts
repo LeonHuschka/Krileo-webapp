@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   if (!(await githubTokenOk(req))) return new NextResponse(null, { status: 403 });
+  if (req.headers.get("x-cut-engine") !== "oase-v1") return NextResponse.json({ job: null });
   const edit = await claimNext();
   if (!edit) return NextResponse.json({ job: null });
   const db = contentDb();

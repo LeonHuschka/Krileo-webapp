@@ -303,7 +303,7 @@ function refreshEditing(token: string) {
 }
 
 /** Start Claude's cut by hand (e.g. for videos shot before the auto cut existed). */
-export async function startClaudeEdit(input: { token: string; itemId: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startAutoCut(input: { token: string; itemId: string }): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const { item } = await vaItem(input.token, input.itemId);
     if (!["gedreht", "freigabe"].includes(item.status)) throw new Error("Dieses Video wartet nicht auf einen Schnitt");
@@ -313,7 +313,7 @@ export async function startClaudeEdit(input: { token: string; itemId: string }):
       .eq("item_id", item.id)
       .eq("kind", "raw");
     if (!count) throw new Error("Es gibt noch keine Rohvideos");
-    await queueEdit(item.id, null, await reviewer());
+    await queueEdit(item.id, null, await reviewer(), true);
     refreshEditing(input.token);
     return { ok: true };
   } catch (err) {
@@ -330,7 +330,10 @@ export async function approveEdit(input: {
   try {
     const { item } = await vaItem(input.token, input.itemId);
     if (!["gedreht", "freigabe"].includes(item.status)) throw new Error("Das Video ist schon eingeplant oder online");
-    const edit = (await loadEdits(item.id)).find((e) => e.id === input.editId);
+    const versions = await loadEdits(item.id);
+    if (versions.some(e => ["wartet", "laeuft"].includes(e.status))) throw new Error("AutoCut läuft noch");
+    const edit = versions.find(e => e.status === "fertig");
+    if (edit?.id !== input.editId) throw new Error("Bitte die aktuelle Version öffnen");
     if (!edit || edit.status !== "fertig" || !edit.drive_file_id) throw new Error("Dieser Schnitt ist noch nicht fertig");
     const db = contentDb();
     const by = await reviewer();
@@ -342,17 +345,18 @@ export async function approveEdit(input: {
       .eq("drive_file_id", edit.drive_file_id)
       .maybeSingle();
     if (!had) {
-      await db.from("content_uploads").insert({
+      const { error } = await db.from("content_uploads").insert({
         item_id: item.id,
         kind: "cut",
         drive_file_id: edit.drive_file_id,
         name: edit.name,
         size: edit.size,
         mime: "video/mp4",
-        uploaded_by: `Claude v${edit.version}`,
+        uploaded_by: `AutoCut v${edit.version}`,
       });
+      if (error) throw error;
     }
-    await db
+    const { error: saveError } = await db
       .from("content_items")
       .update({
         cut_file_id: edit.drive_file_id,
@@ -364,8 +368,11 @@ export async function approveEdit(input: {
         note_va: null,
         legal_checked: false,
       })
-      .eq("id", item.id);
-    await db.from("content_edits").update({ approved_at: now, approved_by: by }).eq("id", edit.id);
+      .eq("id", item.id).in("status", ["gedreht","freigabe"]).select("id").single();
+    if (saveError) throw saveError;
+    const {error: approvalError} = await db.from("content_edits").update({ approved_at: now, approved_by: by }).eq("id", edit.id);
+    if (approvalError) throw approvalError;
+    await syncFinalEdits(item.id).catch(() => console.warn("Telegram-Abgleich ausstehend"));
     refreshEditing(input.token);
     return { ok: true };
   } catch (err) {
@@ -382,9 +389,9 @@ export async function requestEditChanges(input: {
   try {
     const { item } = await vaItem(input.token, input.itemId);
     const notes = input.notes.trim().slice(0, 2000);
-    if (!notes) throw new Error("Bitte kurz schreiben, was Claude ändern soll");
+    if (!notes) throw new Error("Bitte kurz schreiben, was sich ändern soll");
     if (!["gedreht", "freigabe"].includes(item.status)) throw new Error("Das Video ist schon eingeplant oder online");
-    await queueEdit(item.id, notes, await reviewer());
+    await queueEdit(item.id, notes, await reviewer(), true);
     refreshEditing(input.token);
     return { ok: true };
   } catch (err) {

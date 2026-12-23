@@ -1,10 +1,4 @@
-# Claude cuts the reels: started by the web app when a cut is queued (and on
-# a schedule as a fallback), this asks the web app how many cut versions are
-# waiting and runs worker/auto-edit/cloud.mjs (Claude Code + ffmpeg + Whisper
-# + Chrome) on one GitHub runner per waiting cut, all in parallel (max 5).
-# No secrets here: the runner proves itself to the web app with GitHub's
-# OIDC token; keys (Drive, database, Anthropic) never leave the web app.
-# The repo is public, so the logs stay minimal: no titles, no transcripts.
+# AutoCut uses Whisper, a scoped editorial plan and the Oase renderer.
 name: Auto-Edit
 
 on:
@@ -66,10 +60,8 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji > /dev/null
-          pip install -q faster-whisper
-          npm install -g -s @anthropic-ai/claude-code
+          python3 -m pip install -q faster-whisper pillow fonttools brotli cairosvg numpy
           echo "WHISPER_PYTHON=$(which python3)" >> "$GITHUB_ENV"
-          echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
 
       - name: Cut
         run: node worker/auto-edit/cloud.mjs

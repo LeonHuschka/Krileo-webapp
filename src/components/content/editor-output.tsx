@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, ChevronDown, Loader2, PencilLine, RotateCcw, Send, Sparkles, X } from "lucide-react";
-import { approveEdit, requestEditChanges, startClaudeEdit } from "@/app/d/actions";
+import { approveEdit, requestEditChanges, startAutoCut } from "@/app/d/actions";
 import { cn } from "@/lib/utils";
 import type { ContentEdit, ContentItem } from "@/lib/content/types";
 
@@ -12,59 +12,59 @@ type Lang = "de" | "en";
 
 const T = {
   de: {
-    title: "Editor Output",
-    none: "Noch kein Claude-Schnitt.",
-    noneHint: "Startet automatisch, sobald alle Rohvideos hochgeladen sind.",
+    title: "AutoCut",
+    none: "Balance Oase · 9:16",
+    noneHint: "Erstellt einen Vorschlag aus deinen Rohvideos. Erst nach Approve geht er in den Vault.",
     noRaw: "Es sind noch keine Rohvideos da.",
-    start: "Mit Claude schneiden",
-    busyFirst: "Claude schneidet das Video …",
-    busyNext: (v: number) => `Claude baut Version ${v} …`,
+    start: "AutoCut",
+    busyFirst: "AutoCut schneidet das Video …",
+    busyNext: (v: number) => `AutoCut baut Version ${v} …`,
     busyHint: "Dauert meist 5–15 Minuten. Du kannst die Seite schließen, sie aktualisiert sich von selbst.",
     failed: "Der Schnitt hat nicht geklappt.",
     retry: "Nochmal versuchen",
     approve: "Approve",
     approved: "Approved",
-    changes: "Änderungen",
-    ask: "Was soll Claude ändern?",
-    placeholder: "z. B. Untertitel größer, B-Roll erst bei „blaues Licht“, Ende kürzer …",
-    send: "An Claude schicken",
+    changes: "Re-Edit",
+    ask: "Was soll sich ändern?",
+    placeholder: "z. B. Titel kürzen, größere Untertitel oder die Detailaufnahme später zeigen …",
+    send: "Re-Edit starten",
     cancel: "Abbrechen",
-    sent: "Ist bei Claude – die neue Version kommt gleich hier rein",
+    sent: "AutoCut angefordert. Die neue Version erscheint hier.",
     approvedToast: "Approved – liegt jetzt in Fertige Schnitte & im Vault",
     edited: "editiert",
     by: "von",
-    yourNotes: "Deine Änderungen",
-    claude: "Claude",
+    yourNotes: "Deine Re-Edit",
+    claude: "AutoCut",
     history: (n: number) => `Frühere Versionen (${n})`,
     show: "Ansehen",
     hide: "Ausblenden",
-    quick: ["Untertitel größer", "Weniger Sticker", "Anderes B-Roll", "Anfang kürzer", "Ruhiger schneiden", "Mehr Bilder"],
+    quick: ["Untertitel größer", "Ohne Bildkarte", "Anderer Bildausschnitt", "Anfang kürzer", "Ruhiger schneiden", "Ohne Markierung"],
     approvedNote: "Liegt in „Fertige Schnitte“ und im Vault.",
   },
   en: {
-    title: "Editor output",
-    none: "No Claude cut yet.",
-    noneHint: "Starts by itself once all raw takes are uploaded.",
+    title: "AutoCut",
+    none: "No AutoCut cut yet.",
+    noneHint: "Create a cut for review. Approval adds it to the vault.",
     noRaw: "No raw takes yet.",
-    start: "Cut with Claude",
-    busyFirst: "Claude is cutting the video …",
-    busyNext: (v: number) => `Claude is building version ${v} …`,
+    start: "AutoCut",
+    busyFirst: "AutoCut is cutting the video …",
+    busyNext: (v: number) => `AutoCut is building version ${v} …`,
     busyHint: "Usually 5–15 minutes. You can close this page, it updates by itself.",
     failed: "The cut failed.",
     retry: "Try again",
     approve: "Approve",
     approved: "Approved",
     changes: "Changes",
-    ask: "What should Claude change?",
+    ask: "What should AutoCut change?",
     placeholder: "e.g. bigger captions, B-roll only at “blue light”, shorter ending …",
-    send: "Send to Claude",
+    send: "Send to AutoCut",
     cancel: "Cancel",
-    sent: "Sent to Claude – the new version will show up here",
+    sent: "Sent to AutoCut – the new version will show up here",
     approvedToast: "Approved – now in final cuts & the vault",
     edited: "cut",
     by: "by",
     yourNotes: "Requested changes",
-    claude: "Claude",
+    claude: "AutoCut",
     history: (n: number) => `Earlier versions (${n})`,
     show: "Show",
     hide: "Hide",
@@ -93,9 +93,9 @@ function Player({ fileId, token, className }: { fileId: string; token: string; c
 }
 
 /**
- * Claude's cut of a video, phone first: the latest version big, then two
+ * AutoCut's cut of a video, phone first: the latest version big, then two
  * thumb-sized buttons – Approve, or Änderungen (edit notes straight to
- * Claude, which cuts a new version). Earlier versions fold away below.
+ * AutoCut, which cuts a new version). Earlier versions fold away below.
  */
 export function EditorOutput({
   token,
@@ -132,7 +132,7 @@ export function EditorOutput({
   const canReview = ["gedreht", "freigabe"].includes(status);
   const isApproved = !!shown?.approved_at;
 
-  // While Claude works, look for the result every 20 seconds.
+  // While AutoCut works, look for the result every 20 seconds.
   useEffect(() => {
     if (!busy) return;
     const iv = setInterval(() => router.refresh(), 20_000);
@@ -179,7 +179,7 @@ export function EditorOutput({
               isApproved ? "bg-emerald-500/20 text-emerald-200" : "bg-amber-500/20 text-amber-200",
             )}
           >
-            {isApproved ? `✓ ${t.approved}` : lang === "de" ? "Wartet auf Approve" : "Needs approval"}
+            {isApproved ? `✓ ${t.approved}` : lang === "de" ? "To approve" : "To approve"}
           </span>
         )}
       </div>
@@ -203,7 +203,7 @@ export function EditorOutput({
             disabled={pending}
             onClick={() =>
               run(
-                () => (latest.notes ? requestEditChanges({ token, itemId, notes: latest.notes }) : startClaudeEdit({ token, itemId })),
+                () => (latest.notes ? requestEditChanges({ token, itemId, notes: latest.notes }) : startAutoCut({ token, itemId })),
                 t.sent,
               )
             }
@@ -221,7 +221,7 @@ export function EditorOutput({
           {rawCount > 0 && canReview && (
             <button
               disabled={pending}
-              onClick={() => run(() => startClaudeEdit({ token, itemId }), t.sent)}
+              onClick={() => run(() => startAutoCut({ token, itemId }), t.sent)}
               className="mx-auto inline-flex h-12 items-center gap-2 rounded-xl bg-violet-500 px-5 font-medium text-white hover:bg-violet-400 disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {t.start}

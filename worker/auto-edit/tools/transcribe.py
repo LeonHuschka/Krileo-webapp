@@ -5,7 +5,7 @@
 Apple Silicon: mlx-whisper (fast, local GPU). Elsewhere (GitHub Actions):
 faster-whisper on the CPU with the same large-v3-turbo model.
 """
-import sys, json, glob, os
+import sys, json, glob, os, subprocess
 raw, out, prompt = sys.argv[1], sys.argv[2], sys.argv[3]
 
 try:
@@ -27,7 +27,8 @@ except ImportError:
 res = {}
 files = sorted(p for p in glob.glob(os.path.join(raw, '*')) if not p.endswith('.part'))
 for i, f in enumerate(files, 1):
-    text, words = words_of(f)
+    audio = subprocess.check_output(['ffprobe','-v','error','-select_streams','a','-show_entries','stream=index','-of','csv=p=0',f])
+    text, words = words_of(f) if audio.strip() else ('', [])
     res[f'c{i}'] = {'file': os.path.basename(f), 'text': text, 'words': words}
     print(f'c{i}', os.path.basename(f)[:30], '|', text, flush=True)
 json.dump(res, open(out, 'w'), ensure_ascii=False, indent=1)

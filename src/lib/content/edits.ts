@@ -19,14 +19,15 @@ export async function loadEdits(itemId: string): Promise<ContentEdit[]> {
  * later ones carry what the reviewer wants changed. Does nothing while a
  * version is still waiting or being cut (unless notes add to it).
  */
-export async function queueEdit(itemId: string, notes: string | null, by: string | null): Promise<void> {
+export async function queueEdit(itemId: string, notes: string | null, by: string | null, manual = false): Promise<void> {
   const db = contentDb();
   const { data: item, error: readError } = await db.from("content_items")
     .select("content_clients!inner(auto_edit_enabled)").eq("id", itemId)
     .single<{ content_clients: { auto_edit_enabled: boolean } }>();
   if (readError) throw readError;
-  if (!item.content_clients.auto_edit_enabled) return;
+  if (!manual && !item.content_clients.auto_edit_enabled) return;
   const edits = await loadEdits(itemId);
+  if (manual && edits.some(e => ["wartet", "laeuft"].includes(e.status))) throw new Error("AutoCut läuft bereits");
   const open = edits.find((e) => e.status === "wartet");
   if (open) {
     if (notes) {
@@ -40,5 +41,5 @@ export async function queueEdit(itemId: string, notes: string | null, by: string
   const { error } = await db.from("content_edits").insert({ item_id: itemId, version, notes, requested_by: by });
   if (error && !error.message.includes("duplicate")) throw new Error(`Schnitt konnte nicht gestartet werden: ${error.message}`);
   // Claude starts cutting now, not at GitHub's next (slow) scheduled run.
-  await dispatchAutoEdit().catch(() => "error");
+  await dispatchAutoEdit({ force: manual }).catch(() => "error");
 }

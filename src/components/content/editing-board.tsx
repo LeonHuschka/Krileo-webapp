@@ -10,7 +10,7 @@ type Lang = "de" | "en";
 const T = {
   de: {
     title: "Editing",
-    subtitle: "Claude schneidet automatisch, sobald alles hochgeladen ist. Unter „Fertig“ ansehen und approven.",
+    subtitle: "AutoCut schneidet automatisch, sobald alles hochgeladen ist. Unter „Fertig“ ansehen und approven.",
     todo: "Zu schneiden",
     done: "Fertig",
     posted: "Gepostet",
@@ -23,7 +23,7 @@ const T = {
   },
   en: {
     title: "Editing",
-    subtitle: "Claude cuts every video once all takes are up. Review and approve under “Done”.",
+    subtitle: "AutoCut cuts every video once all takes are up. Review and approve under “Done”.",
     todo: "To edit",
     done: "Done",
     posted: "Posted",
@@ -43,33 +43,33 @@ function age(iso: string, lang: Lang): string {
   return lang === "de" ? `${Math.floor(d / 30)} Mon.` : `${Math.floor(d / 30)}mo`;
 }
 
-/** Claude's finished cut moves a video to "Fertig" even before it is approved. */
+/** AutoCut's finished cut moves a video to "Fertig" even before it is approved. */
 const tab = (j: JobCard) =>
   j.status === "veroeffentlicht" ? "posted" : j.status === "gedreht" && !j.edit?.hasCut ? "todo" : "done";
 
 type Tag = { label: string; cls: string; pulse?: boolean };
 
-/** Small status tags on a card: what Claude is doing, approval, version. */
+/** Small status tags on a card: what AutoCut is doing, approval, version. */
 function tags(j: JobCard, lang: Lang, autoEdit: boolean): Tag[] {
   const de = lang === "de";
   const e = j.edit;
   const out: Tag[] = [];
   const busy = e && (e.status === "wartet" || e.status === "laeuft");
   if (j.status === "gedreht") {
-    if (!autoEdit) {
-      out.push({ label: de ? "Finalen Schnitt hochladen" : "Upload final cut", cls: "bg-sky-600/90" });
+    if (!autoEdit && !busy && !e?.hasCut && e?.status !== "fehler") {
+      out.push({ label: de ? "AutoCut oder Upload" : "Upload final cut", cls: "bg-sky-600/90" });
     } else if (busy) {
       out.push({
-        label: e!.hasCut ? (de ? `Claude überarbeitet · v${e!.version}` : `Claude revising · v${e!.version}`) : de ? "Claude schneidet" : "Claude cutting",
+        label: e!.hasCut ? (de ? `AutoCut überarbeitet · v${e!.version}` : `AutoCut revising · v${e!.version}`) : de ? "AutoCut schneidet" : "AutoCut cutting",
         cls: "bg-violet-500/85",
         pulse: true,
       });
     } else if (e?.status === "archiviert" && !e.hasCut) {
-      out.push({ label: de ? "Finalen Schnitt hochladen" : "Upload final cut", cls: "bg-sky-600/90" });
+      out.push({ label: de ? "AutoCut oder Upload" : "Upload final cut", cls: "bg-sky-600/90" });
     } else if (e?.status === "fehler") {
       out.push({ label: de ? "Schnitt-Fehler" : "Cut failed", cls: "bg-rose-600/85" });
     } else if (e?.hasCut) {
-      out.push({ label: de ? "Wartet auf Approve" : "Needs approval", cls: "bg-amber-500/90" });
+      out.push({ label: de ? "To approve" : "Needs approval", cls: "bg-amber-500/90" });
     }
   } else if (j.status === "freigabe" || j.status === "eingeplant") {
     out.push({ label: de ? "Approved ✓" : "Approved ✓", cls: "bg-emerald-500/85" });
@@ -142,7 +142,7 @@ export function EditingBoard({
       {showHeader && (
         <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{t.title}</h1>
-          <p className="mt-1 text-sm text-white/60">{autoEdit ? t.subtitle : lang === "de" ? "Auto-Cut pausiert. Öffne einen Auftrag und lade den finalen Schnitt hoch." : "Auto-cut paused. Open a request to upload the final edit."}</p>
+          <p className="mt-1 text-sm text-white/60">{autoEdit ? t.subtitle : lang === "de" ? "Öffne einen Auftrag und starte AutoCut oder lade deinen fertigen Schnitt hoch." : "Open a job to run AutoCut or upload your final cut."}</p>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

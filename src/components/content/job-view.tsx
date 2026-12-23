@@ -121,7 +121,7 @@ export function JobFiles({
   const canEditCuts = ["gedreht", "freigabe"].includes(item.status);
   return (
     <div className="space-y-4">
-      {!manual && <EditorOutput token={token} itemId={item.id} status={item.status} edits={edits} rawCount={raws.length} lang={lang} barBottom={barBottom} />}
+      {(canEditCuts || edits.some(e => e.status === "fertig")) && <EditorOutput token={token} itemId={item.id} status={item.status} edits={edits.filter(e => e.status !== "archiviert")} rawCount={raws.length} lang={lang} barBottom={barBottom} />}
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="glass-card space-y-3 rounded-3xl p-4 sm:p-5">

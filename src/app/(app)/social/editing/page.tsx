@@ -10,7 +10,7 @@ import { NoClient, PageHeader } from "../shared";
 export const dynamic = "force-dynamic";
 
 /**
- * Editing. Automatik (default): only Claude's finished cuts, each ready to
+ * Editing. Automatik (default): only AutoCut's finished cuts, each ready to
  * approve or to send back with a prompt. Manuell: every card of the board,
  * a click opens the job with the raw takes and the cut side by side.
  */
@@ -85,7 +85,7 @@ export default async function EditingPage({ searchParams }: { searchParams: { an
   }
 
   const jobs = await loadJobs(client.id, ["gedreht", "freigabe"]);
-  // A cut to look at: Claude finished a version that nobody approved yet.
+  // A cut to look at: AutoCut finished a version that nobody approved yet.
   const review = jobs.filter((j) => j.edit?.hasCut && !j.edit.approvedAt);
   const busy = jobs.filter((j) => j.edit && !j.edit.hasCut && (j.edit.status === "wartet" || j.edit.status === "laeuft"));
   const withEdits = await Promise.all(review.map(async (j) => ({ j, edits: await loadEdits(j.id) })));
@@ -96,9 +96,9 @@ export default async function EditingPage({ searchParams }: { searchParams: { an
         title="Editing"
         subtitle={
           review.length
-            ? `${review.length} fertige Schnitte: approven oder mit Prompt neu schneiden lassen.${busy.length ? ` ${busy.length} weitere schneidet Claude gerade.` : ""}`
+            ? `${review.length} fertige Schnitte: approven oder mit Prompt neu schneiden lassen.${busy.length ? ` ${busy.length} weitere schneidet AutoCut gerade.` : ""}`
             : busy.length
-              ? `Gerade nichts zu approven. Claude schneidet ${busy.length} Videos.`
+              ? `Gerade nichts zu approven. AutoCut schneidet ${busy.length} Videos.`
               : "Gerade nichts zu approven."
         }
       >
@@ -107,7 +107,7 @@ export default async function EditingPage({ searchParams }: { searchParams: { an
 
       {review.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">
-          Keine fertigen Schnitte offen. Neue erscheinen hier, sobald Claude fertig ist.
+          Keine fertigen Schnitte offen. Neue erscheinen hier, sobald AutoCut fertig ist.
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">

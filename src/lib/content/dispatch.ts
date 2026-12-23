@@ -12,7 +12,7 @@ const REPO = "LeonHuschka/Krileo-webapp";
 const WORKFLOW = "auto-edit.yml";
 const KV = "autoedit-dispatch";
 /** One request is enough: a run works off the whole queue. */
-const GAP_MS = 8 * 60_000;
+const GAP_MS = 90_000;
 
 export async function dispatchAutoEdit(opts: { force?: boolean } = {}): Promise<"started" | "recent" | "no-token" | "error"> {
   const token = process.env.GITHUB_DISPATCH_TOKEN;

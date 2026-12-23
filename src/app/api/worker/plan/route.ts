@@ -9,6 +9,7 @@ export const maxDuration = 300;
 
 const body = z.object({
   montage: z.boolean().optional(),
+  restoreTiming: z.boolean().optional(),
   sourceIds: z.array(z.string().max(180)).max(300).optional(),
   reference: z
     .array(
@@ -28,6 +29,7 @@ const body = z.object({
       z.object({
         take: z.number().int(),
         word: z.string().max(120),
+        end: z.number(),
         at: z.number(),
       }),
     )
@@ -247,16 +249,11 @@ export async function POST(req: Request) {
   const ref = await cutReference(job.edit);
   if (!ref && /\b(?:Version\s*|V)\d+\b/i.test(job.edit.notes || ""))
     return new Response("Ausgangsversion fehlt", { status: 409 });
+  // The same recording can yield different word boundaries on two runners.
+  // Match immutable Drive file IDs, then restore both indices and timestamps.
   const digest = (n: number) =>
     createHash("sha256")
-      .update(
-        JSON.stringify([
-          data.data.sourceIds?.slice(0, n),
-          data.data.words
-            .filter((w) => w.take <= n)
-            .map((w) => [w.take, w.word, Math.round(w.at * 30)]),
-        ]),
-      )
+      .update(JSON.stringify(data.data.sourceIds?.slice(0, n) ?? []))
       .digest("hex");
   const saved = ref
     ? (
@@ -268,10 +265,22 @@ export async function POST(req: Request) {
       ).data?.config
     : null;
   const old = plan.safeParse(saved?.plan);
+  const timing = body.shape.words.safeParse(saved?.timing);
   const base =
-    old.success && saved?.count && saved.digest === digest(saved.count)
+    data.data.restoreTiming &&
+    timing.success &&
+    old.success &&
+    saved?.count &&
+    saved.montage === !!data.data.montage &&
+    saved.digest === digest(saved.count)
       ? old.data
       : null;
+  if (base && timing.success) {
+    data.data.words = [
+      ...timing.data,
+      ...data.data.words.filter((w) => w.take > saved.count),
+    ];
+  }
   const content = [
     {
       type: "input_text",
@@ -451,7 +460,13 @@ segments: pro gewähltem Index genau ein Segment mit first=last=Index (nullbasie
     const count = data.data.sourceIds.length;
     const { error } = await db.from("content_integrations").upsert({
       id: "cut-plan:" + job.edit.id,
-      config: { count, digest: digest(count), plan: next },
+      config: {
+        count,
+        digest: digest(count),
+        plan: next,
+        timing: data.data.words,
+        montage: !!data.data.montage,
+      },
       updated_at: new Date().toISOString(),
     });
     if (error)
@@ -465,6 +480,7 @@ segments: pro gewähltem Index genau ein Segment mit first=last=Index (nullbasie
       next.summary;
   return Response.json({
     model: "GPT-6.3 Astra",
+    timing: base ? data.data.words : undefined,
     plan: parsed.data,
     cost: ((i + extraIn) * 8 + (o + extraOut) * 40) / 1e6,
     input: i + extraIn,

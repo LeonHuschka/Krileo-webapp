@@ -116,20 +116,34 @@ async function cut(job) {
       "Hi Schätzle, Balance Oase, Metzingen, Head Spa, " + (job.member || ""),
     );
   await tool("prepare.py", dir);
-  const { words, frames, montage, reference } = JSON.parse(
+  const prepared = JSON.parse(
     fs.readFileSync(path.join(dir, "input.json"), "utf8"),
   );
+  const { words, frames, montage, reference } = prepared;
   log("Schnittplanung");
-  const { plan, cost, input, output, model } = await call("plan", session, {
-    words,
-    frames,
-    reference,
-    photoKeys: Object.keys(
-      JSON.parse(fs.readFileSync(path.join(HERE, "tools/photos.json"), "utf8")),
-    ),
-    sourceIds: raws.map((r) => r.id),
-    montage,
-  });
+  const { plan, cost, input, output, model, timing } = await call(
+    "plan",
+    session,
+    {
+      words,
+      frames,
+      reference,
+      photoKeys: Object.keys(
+        JSON.parse(
+          fs.readFileSync(path.join(HERE, "tools/photos.json"), "utf8"),
+        ),
+      ),
+      restoreTiming: true,
+      sourceIds: raws.map((r) => r.id),
+      montage,
+    },
+  );
+  if (timing) {
+    fs.writeFileSync(
+      path.join(dir, "input.json"),
+      JSON.stringify({ ...prepared, words: timing }),
+    );
+  }
   fs.writeFileSync(
     path.join(dir, "plan.json"),
     JSON.stringify({ ...plan, member: job.member || "Balance Oase" }),

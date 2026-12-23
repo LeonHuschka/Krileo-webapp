@@ -103,6 +103,10 @@ def prepare(root, plan, takes, spans, end, face):
                 report.append("Foto fehlt: "+label)
                 continue
             start=refine_onset(rms,spans[a][0],spans[b][1])
+            # A label is the caption for its own word. Keep the subtitle clock
+            # aligned even when Whisper included a long pause before it.
+            if start>spans[a][0] and start<spans[a][1]:
+                spans[a]=(start,spans[a][1])
             photos.append((max(0,start-.05),spans[b][1],label,pic))
             report.append(f"{label} {start:.1f}s ({src})")
         photos.sort(key=lambda row:row[0])

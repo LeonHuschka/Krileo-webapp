@@ -11,6 +11,7 @@ assets = Path(__file__).resolve().parents[1]/'assets'
 data = json.loads((root/'input.json').read_text())
 plan = json.loads((root/'plan.json').read_text())
 words, takes = data['words'],data['takes']
+montage=data.get("montage",False)
 W,H,F=1080,1920,30
 gold, cream = '#e6bf78','#faebcc'
 clamp=lambda x,a,b:max(a,min(x,b))
@@ -36,6 +37,7 @@ for seg in plan['segments'][:50]:
         stop=min(dur,words[i]['end']+(.48 if i==len(words)-1 else .21))
         if a and words[a-1]['take']==take: start=max(start,min(words[a]['at'],words[a-1]['end']))
         if i+1<len(words) and words[i+1]['take']==take: stop=min(stop,max(words[i]['end'],words[i+1]['at']))
+        if montage: start,stop=words[a]['at'],words[i]['end']
         frames=round((stop-start)*F)
         if frames<2: raise ValueError('Zu kurzer Take')
         for k in range(a,i+1):
@@ -51,7 +53,9 @@ for j,(take,start,n,z) in enumerate(segments):
     f=root/f'part{j}.mp4'
     vf=f'fps=30,scale={2*round(540*z)}:{2*round(960*z)}:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,eq=saturation=0.96:contrast=1.025,tpad=stop_mode=clone:stop_duration=0.15'
     af=f'aresample=48000,apad,atrim=duration={n/F},afade=t=in:d=0.012,afade=t=out:st={max(0,n/F-.035)}:d=0.035'
-    run('-ss',start,'-i',source(take),'-t',n/F,'-vf',vf,'-af',af,'-ac',2,'-c:v','libx264','-preset','veryfast','-crf',15,'-pix_fmt','yuv420p','-c:a','aac','-b:a','224k',f)
+    extra=[] if takes[take-1].get("audio",True) else ["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]
+    if montage: af+=f',afade=t=in:d=0.12,afade=t=out:st={max(0,n/F-.14)}:d=0.14'
+    run('-ss',start,'-i',source(take),*extra,'-t',n/F,'-vf',vf,'-af',af,'-ac',2,'-c:v','libx264','-preset','veryfast','-crf',15,'-pix_fmt','yuv420p','-c:a','aac','-b:a','224k',f)
     clips.append("file '"+f.name+"'\nduration "+str(n/F))
 (root/'parts.txt').write_text('\n'.join(clips)+'\n')
 run('-f','concat','-safe',1,'-i',root/'parts.txt','-c','copy',root/'base.mp4')
@@ -123,7 +127,9 @@ for ph in plan['phrases']:
         used.update(range(a,b+1))
         phrases.append((spans[a][0],spans[b][1],ph['text'],ph['gold'],[spans[k][0] for k in range(a,b+1) if k in spans]))
 for k,(s,e) in spans.items():
-    if k not in used: phrases.append((s,e,words[k]['word'],'',[s]))
+    if not montage and k not in used: phrases.append((s,e,words[k]['word'],'',[s]))
+if montage:
+    phrases=[(s,e,text,accent,[s+min(.9,(e-s)*.48)*k/max(1,len(text.split())-1) for k in range(len(text.split()))]) for s,e,text,accent,_ in phrases if text.strip()]
 phrases.sort()
 details=[]
 for obj in plan['details'][:6]:
@@ -156,6 +162,7 @@ for obj in plan['details'][:6]:
             art=ImageOps.fit(base,(W,H),bleed=.11,centering=(x,y)).convert('RGBA')
     details.append((s,e,mode,art))
 
+if montage: (root/'render.txt').write_text(f'Bildmontage · {len(segments)} Einstellungen')
 read=sp.Popen(['ffmpeg','-v','error','-i',str(root/'base.mp4'),'-an','-vf','fps=30','-frames:v',str(offset),'-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
 af=f'[1:a]highpass=f=75,loudnorm=I=-15:TP=-1.5:LRA=9,aresample=48000,apad,atrim=duration={end+2.0}[a];[2:a]volume=0.62,adelay={round((end+.35)*1000)}:all=1[b];[a][b]amix=inputs=2:duration=first:normalize=0,afade=out:st={end+1.71}:d=.28[m]'.replace('d=.28','d=0.28')
 enc=sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-s','1080x1920','-pix_fmt','rgb24','-r','30','-i','-','-i',str(root/'base.mp4'),'-i',str(assets/'bowl.wav'),'-filter_complex',af,'-map','0:v','-map','[m]','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-crf','18','-c:a','aac','-b:a','192k','-movflags','+faststart',str(out)],stdin=sp.PIPE)

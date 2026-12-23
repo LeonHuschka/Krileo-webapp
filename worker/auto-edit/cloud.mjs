@@ -3,6 +3,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
+import { pipeline } from "node:stream/promises";
 import os from "node:os";
 import path from "node:path";
 import { HERE, log, probe } from "./lib.mjs";
@@ -58,10 +59,7 @@ async function cut(job) {
       headers: { "x-worker-session": session },
     });
     if (!res.ok) throw new Error(`Rohvideo ${i + 1} laden: ${res.status}`);
-    fs.writeFileSync(
-      path.join(rawDir, name),
-      Buffer.from(await res.arrayBuffer()),
-    );
+    await pipeline(res.body, fs.createWriteStream(path.join(rawDir, name)));
   }
   async function tool(script, ...args) {
     try {
@@ -73,26 +71,44 @@ async function cut(job) {
     } catch (e) {
       // No raw output, file names or session credentials in public Actions logs.
       const last = (e.stderr || "").trim().split("\n").at(-1) || "";
-      const location = Array.from((e.stderr || "").matchAll(/File ".*?([a-zA-Z0-9_]+\.py)", line (\d+)/g)).slice(-3).map(m => m[1]+":"+m[2]).join(" / ");
-      const kind = last.split(":")[0].match(/^[a-zA-Z]+Error$/)?.[0] || "Verarbeitung fehlgeschlagen";
-      throw Error(script+" · "+kind+" "+location);
+      const location = Array.from(
+        (e.stderr || "").matchAll(/File ".*?([a-zA-Z0-9_]+\.py)", line (\d+)/g),
+      )
+        .slice(-3)
+        .map((m) => m[1] + ":" + m[2])
+        .join(" / ");
+      const kind =
+        last.split(":")[0].match(/^[a-zA-Z]+Error$/)?.[0] ||
+        "Verarbeitung fehlgeschlagen";
+      throw Error(script + " · " + kind + " " + location);
     }
   }
-  log("Transkription");
-  await tool(
-    "transcribe.py",
-    rawDir,
-    path.join(dir, "words.json"),
-    "Hi Schätzle, Balance Oase, Metzingen, Head Spa, " + (job.member || ""),
-  );
+  const silent = /Bildmontage ohne Sprache/i.test(edit.notes || "");
+  if (silent) {
+    const takes = fs
+      .readdirSync(rawDir)
+      .sort()
+      .map((file) => ({ file, words: [], text: "" }));
+    fs.writeFileSync(
+      path.join(dir, "words.json"),
+      JSON.stringify({ ...takes }),
+    );
+  } else
+    await tool(
+      "transcribe.py",
+      rawDir,
+      path.join(dir, "words.json"),
+      "Hi Schätzle, Balance Oase, Metzingen, Head Spa, " + (job.member || ""),
+    );
   await tool("prepare.py", dir);
-  const { words, frames } = JSON.parse(
+  const { words, frames, montage } = JSON.parse(
     fs.readFileSync(path.join(dir, "input.json"), "utf8"),
   );
   log("Schnittplanung");
   const { plan, cost, input, output, model } = await call("plan", session, {
     words,
     frames,
+    montage,
   });
   fs.writeFileSync(
     path.join(dir, "plan.json"),

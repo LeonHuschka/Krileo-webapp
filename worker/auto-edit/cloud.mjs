@@ -73,12 +73,9 @@ async function cut(job) {
     } catch (e) {
       // No raw output, file names or session credentials in public Actions logs.
       const last = (e.stderr || "").trim().split("\n").at(-1) || "";
-      throw Error(
-        script +
-          " · " +
-          (last.split(":")[0].match(/^[a-zA-Z]+Error$/)?.[0] ||
-            "Verarbeitung fehlgeschlagen"),
-      );
+      const location = Array.from((e.stderr || "").matchAll(/File ".*?([a-zA-Z0-9_]+\.py)", line (\d+)/g)).slice(-3).map(m => m[1]+":"+m[2]).join(" / ");
+      const kind = last.split(":")[0].match(/^[a-zA-Z]+Error$/)?.[0] || "Verarbeitung fehlgeschlagen";
+      throw Error(script+" · "+kind+" "+location);
     }
   }
   log("Transkription");

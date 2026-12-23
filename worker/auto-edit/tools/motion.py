@@ -164,7 +164,7 @@ def speak(im,t,phrase,position,face,scale,closing=False):
     times,txt,highlight=phrase
     tokens=txt.split()
     if not tokens:return
-    y=423 if position=='high' else 1232
+    y=423 if position=='high' else (1380 if position=='below' else 1232)
     size=round((78 if closing else 68)*scale)
     serif=closing or len(tokens)==1
     while face(size,serif).getlength(txt)>935 and size>36:size-=2

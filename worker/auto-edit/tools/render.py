@@ -89,6 +89,26 @@ def overlay(im,lay,alpha):
 def smallcaps(img,text,y,x=540,width=860,size=31,align='center'):
     line(img,'\u200a'.join(text.upper()[:25]),y,size,x=x,width=width,color=gold,align=align)
 
+# Anchor editorial overlays to the final timeline, including reordered takes.
+cards=[]
+for card in plan.get('cards',[])[:3]:
+    a,b=card['first'],card['last']
+    if a not in spans or b not in spans or spans[b][1]<spans[a][0]:continue
+    start=max(0,spans[a][0]-.2)
+    stop=min(end,max(start+1.9,spans[b][1]+.28))
+    if stop-start<1 or any(start<e and s<stop for s,e,_ in cards):continue
+    title,body,source_text=(' '.join(card[k].split()) for k in ('title','body','source'))
+    if not title or max(map(len,(title,body,source_text)))>60:continue
+    art=layer()
+    draw=ImageDraw.Draw(art)
+    height=146+int(bool(body))*70+int(bool(source_text))*53
+    top=610-height
+    draw.rounded_rectangle((62,top,1018,610),26,fill='#16372e',outline=gold,width=3)
+    line(art,title,top+70,58,serif=True,width=878)
+    if body:line(art,body,top+148,46,width=878,color=gold)
+    if source_text:line(art,source_text,559,31,width=878)
+    cards.append((start,stop,art))
+
 intro=plan.get("intro",{})
 first=next(iter(spans))
 last_intro=intro.get("last",first)
@@ -193,6 +213,11 @@ for n in range(offset+60):
                     soft=im.resize((90,160)).filter(ImageFilter.GaussianBlur(1.2)).resize((W,H))
                     im=Image.blend(im,Image.blend(soft,Image.new('RGB',(W,H)),.29),alpha)
                 overlay(im,art,alpha)
+        card_active=False
+        for start,stop,art in cards:
+            if start<=t<stop:
+                overlay(im,art,min((t-start+.05)*10,(stop-t)*10))
+                card_active=True
         if t<title_end and insert is None:
             opening(im,t,heading,title_end,face,butter)
         else:
@@ -200,6 +225,7 @@ for n in range(offset+60):
                 overlay(im,label,min(t-title_end-.2,title_end+2.95-t)*5)
             if insert is not None:position="low"
             if visible:position="high"
+            if card_active:position="below"
             for i,(s,e,text,accent,times) in enumerate(phrases):
                 stop=min(e+.31,phrases[i+1][0]-.04) if i+1<len(phrases) else end-.1
                 if s-.04<=t<stop and e>title_end-.05:

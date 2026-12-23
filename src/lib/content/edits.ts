@@ -38,8 +38,10 @@ export async function queueEdit(itemId: string, notes: string | null, by: string
   }
   if (!notes && edits.some((e) => e.status === "laeuft")) return;
   const version = (edits[0]?.version ?? 0) + 1;
-  const { error } = await db.from("content_edits").insert({ item_id: itemId, version, notes, requested_by: by });
-  if (error && !error.message.includes("duplicate")) throw new Error(`Schnitt konnte nicht gestartet werden: ${error.message}`);
-  // Claude starts cutting now, not at GitHub's next (slow) scheduled run.
+  const { data: added, error } = await db.from("content_edits")
+    .insert({ item_id: itemId, version, notes, requested_by: by, manual_request: manual })
+    .select("id").maybeSingle();
+  if (error?.code === "23505" && !manual) return;
+  if (error || !added) throw new Error("AutoCut konnte nicht eingereiht werden. Bitte den Auftrag aktualisieren.");
   await dispatchAutoEdit({ force: manual }).catch(() => "error");
 }

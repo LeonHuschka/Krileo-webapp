@@ -30,18 +30,18 @@ export async function dispatchAutoEdit(opts: { force?: boolean } = {}): Promise<
     },
     body: JSON.stringify({ ref: "main" }),
   }).catch(() => null);
-  if (!res || res.status !== 204) return "error";
+  if (!res?.ok) return "error";
   await db.from("content_integrations").upsert({ id: KV, config: { at: Date.now() }, updated_at: new Date().toISOString() });
   return "started";
 }
 
-/** Safety net (every 5 minutes): cuts waiting longer than 3 minutes get a run. */
+/** Safety net (every 5 minutes): cuts waiting longer than one minute get a run. */
 export async function dispatchIfWaiting(): Promise<string> {
   const { count } = await contentDb()
     .from("content_edits")
     .select("id", { count: "exact", head: true })
     .eq("status", "wartet")
-    .lt("created_at", new Date(Date.now() - 3 * 60_000).toISOString());
+    .lt("created_at", new Date(Date.now() - 60_000).toISOString());
   if (!count) return "nichts wartet";
   return dispatchAutoEdit();
 }

@@ -86,14 +86,14 @@ async function cut(job) {
     "transcribe.py",
     rawDir,
     path.join(dir, "words.json"),
-    "Balance Oase, Metzingen, Head Spa, " + (job.member || ""),
+    "Hi Schätzle, Balance Oase, Metzingen, Head Spa, " + (job.member || ""),
   );
   await tool("prepare.py", dir);
   const { words, frames } = JSON.parse(
     fs.readFileSync(path.join(dir, "input.json"), "utf8"),
   );
   log("Schnittplanung");
-  const { plan, cost, input, output } = await call("plan", session, {
+  const { plan, cost, input, output, model } = await call("plan", session, {
     words,
     frames,
   });
@@ -120,7 +120,8 @@ async function cut(job) {
   });
   if (!put.ok) throw new Error(`Drive-Upload ${put.status}`);
   const file = await put.json();
-  const summary = `GPT-5.4 mini · ${cost.toFixed(5)} USD · ${input}/${output} Tokens · ${p.dur.toFixed(1)} s · ${plan.summary}`;
+  const report = fs.readFileSync(path.join(dir, "render.txt"), "utf8");
+  const summary = `${model} · ${cost.toFixed(5)} USD geschätzt · ${input}/${output} Tokens · ${p.dur.toFixed(1)} s · ${report} · ${plan.summary}`;
   await call("finish", session, { fileId: file.id, summary });
   log(`v${edit.version} fertig`);
 }

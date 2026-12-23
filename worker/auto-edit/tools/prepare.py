@@ -21,8 +21,8 @@ for i, take in enumerate(takes.values(), 1):
     count = min(max(1,18//len(takes)), max(1,round(dur/1.5)),18-len(frames))
     for j in range(count):
         at = round((j+.5)*dur/count,2)
-        pic = subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(at),'-i',str(path),'-frames:v','1','-vf','scale=216:-2','-q:v','5','-f','mjpeg','-'])
-        if pic:
+        pic = subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(at),'-i',str(path),'-frames:v','1','-vf','scale=320:320:force_original_aspect_ratio=decrease','-q:v','5','-f','mjpeg','-'])
+        if pic and len(pic)<88000:
             frames.append(dict(take=i,at=at,jpg=base64.b64encode(pic).decode()))
 if not words:
     raise ValueError("Keine Sprache erkannt")

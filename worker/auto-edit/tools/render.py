@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 from fontTools.ttLib import TTFont
-import cairosvg
+from motion import camera, make_inserts, Broll, logo_parts, fly, paste, opening, speak
 
 root, out = map(Path,sys.argv[1:3])
 assets = Path(__file__).resolve().parents[1]/'assets'
@@ -29,11 +29,11 @@ for seg in plan['segments'][:50]:
     a,b=seg['first'],seg['last']
     group(a,b)
     for i in range(a,b+1):
-        if i<b and words[i+1]['take']==words[i]['take'] and words[i+1]['at']-words[i]['end']<.92: continue
+        if i<b and words[i+1]['take']==words[i]['take'] and words[i+1]['at']-words[i]['end']<.68: continue
         take=words[i]['take']
         dur=takes[take-1]['duration']
         start=max(0,words[a]['at']-.16)
-        stop=min(dur,words[i]['end']+.28)
+        stop=min(dur,words[i]['end']+(.48 if i==len(words)-1 else .21))
         if a and words[a-1]['take']==take: start=max(start,min(words[a]['at'],words[a-1]['end']))
         if i+1<len(words) and words[i+1]['take']==take: stop=min(stop,max(words[i]['end'],words[i+1]['at']))
         frames=round((stop-start)*F)
@@ -41,7 +41,7 @@ for seg in plan['segments'][:50]:
         for k in range(a,i+1):
             if k in spans: raise ValueError('Überlappende Takes')
             spans[k]=(offset/F+max(0,words[k]['at']-start),offset/F+min(frames/F,words[k]['end']-start))
-        segments.append((take,start,frames,clamp(seg['zoom'],1,1.22)))
+        segments.append((take,start,frames,1 if plan.get('shots') else clamp(seg['zoom'],1,1.22)))
         offset+=frames
         a=i+1
 if not 2*F<offset<=180*F: raise ValueError('Schnittlänge außerhalb 2–180 Sekunden')
@@ -85,9 +85,22 @@ def overlay(im,lay,alpha):
 def smallcaps(img,text,y,x=540,width=860,size=31,align='center'):
     line(img,'\u200a'.join(text.upper()[:25]),y,size,x=x,width=width,color=gold,align=align)
 
-intro=layer()
-smallcaps(intro,plan['series'],613)
-line(intro,plan['title'],686,73,serif=True)
+intro=plan.get("intro",{})
+first=next(iter(spans))
+last_intro=intro.get("last",first)
+title_end=min(end*.32,2.4,max(.85,spans.get(last_intro,spans[first])[1]+.06))
+heading=(intro.get("small","")[:18],intro.get("large","")[:20])
+if not heading[1]:heading=("",words[first]["word"])
+shots=[(0,1,0,"low")]
+for sh in plan.get("shots",[]):
+    if sh["first"] not in spans: continue
+    a=spans[sh['first']][0]
+    spec=(clamp(sh['zoom'],1,1.19),clamp(sh['drift'],-.07,.07),sh['position'])
+    if a<.35: shots[0]=(0,1,spec[1],spec[2])
+    elif a-shots[-1][0]>.64:shots.append((a,*spec))
+if len(shots)==1:
+    for i in range(1,math.ceil(end/2.5)):shots.append((i*2.5,1.13 if i%2 else 1,.04,'low'))
+roll=Broll(make_inserts(root,plan,takes,spans,end))
 label=layer()
 x=696 if plan['nameSide']=='right' else 88
 ImageDraw.Draw(label).line((x,956,x,1065),fill=gold,width=3)
@@ -97,9 +110,7 @@ smallcaps(label,plan['subject'],1048,x+22,310,25,'left')
 yy,xx=np.ogrid[-1:1:H*1j,-1:1:W*1j]
 light=np.clip(1-np.sqrt(xx*xx+yy*yy),0,1)
 bg=Image.fromarray(np.uint8(np.array([20,38,30])+light[:,:,None]*[24,35,27]))
-mark=layer()
-logo=Image.open(io.BytesIO(cairosvg.svg2png(url=str(assets/'logo-gold.svg'),output_width=470,output_height=470))).convert('RGBA')
-mark.paste(logo,(305,420))
+ring,butter=logo_parts(assets/'logo-gold.svg')
 topic=layer()
 smallcaps(topic,plan['subject'],978,size=44)
 line(topic,'in Metzingen',1074,70,serif=True)
@@ -110,9 +121,9 @@ for ph in plan['phrases']:
     a,b=ph['first'],ph['last']
     if a in spans and b in spans and a<=b and not used.intersection(range(a,b+1)):
         used.update(range(a,b+1))
-        phrases.append((spans[a][0],spans[b][1],ph['text'],ph['gold']))
+        phrases.append((spans[a][0],spans[b][1],ph['text'],ph['gold'],[spans[k][0] for k in range(a,b+1) if k in spans]))
 for k,(s,e) in spans.items():
-    if k not in used: phrases.append((s,e,words[k]['word'],''))
+    if k not in used: phrases.append((s,e,words[k]['word'],'',[s]))
 phrases.sort()
 details=[]
 for obj in plan['details'][:6]:
@@ -145,45 +156,50 @@ for obj in plan['details'][:6]:
             art=ImageOps.fit(base,(W,H),bleed=.11,centering=(x,y)).convert('RGBA')
     details.append((s,e,mode,art))
 
-read=sp.Popen(['ffmpeg','-v','error','-i',str(root/'base.mp4'),'-an','-vf','fps=30','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
-af=f'[1:a]highpass=f=75,loudnorm=I=-15:TP=-1.5:LRA=9,aresample=48000,apad,atrim=duration={end+1.6}[a];[2:a]volume=0.62,adelay={round(end*1000)}:all=1[b];[a][b]amix=inputs=2:duration=first:normalize=0,afade=out:st={end+1.31}:d=.28[m]'.replace('d=.28','d=0.28')
+read=sp.Popen(['ffmpeg','-v','error','-i',str(root/'base.mp4'),'-an','-vf','fps=30','-frames:v',str(offset),'-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
+af=f'[1:a]highpass=f=75,loudnorm=I=-15:TP=-1.5:LRA=9,aresample=48000,apad,atrim=duration={end+2.0}[a];[2:a]volume=0.62,adelay={round((end+.35)*1000)}:all=1[b];[a][b]amix=inputs=2:duration=first:normalize=0,afade=out:st={end+1.71}:d=.28[m]'.replace('d=.28','d=0.28')
 enc=sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-s','1080x1920','-pix_fmt','rgb24','-r','30','-i','-','-i',str(root/'base.mp4'),'-i',str(assets/'bowl.wav'),'-filter_complex',af,'-map','0:v','-map','[m]','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-crf','18','-c:a','aac','-b:a','192k','-movflags','+faststart',str(out)],stdin=sp.PIPE)
-title_end=min(2.35,end*.26)
+
 last=None
-for n in range(offset+48):
+for n in range(offset+60):
     t=n/F
     if n>=offset:
         im=bg.copy()
-        overlay(im,mark,(t-end)*3.2)
-        overlay(im,topic,(t-end-.25)*3)
+        u=t-end
+        paste(im,ring,305,420,min(1,u*3.2))
+        fly(im,butter,u,True)
+        overlay(im,topic,(u-.57)*4.5)
     else:
         buf=read.stdout.read(W*H*3)
         if len(buf)==W*H*3: last=Image.frombytes('RGB',(W,H),buf)
         elif n<offset-4: raise ValueError("Unvollständige Videospur")
-        im=last.copy()
+        im,position=camera(last,t,shots)
+        if im is last:im=last.copy()
+        insert,blend=roll.get(t)
+        if insert is not None: im=Image.blend(im,insert,blend)
         visible=False
         for s,e,mode,art in details:
-            if s<=t<e:
+            if s<=t<e and insert is None:
                 visible=mode
                 alpha=min(1,(t-s)*7,(e-t)*7)
                 if mode=='card':
                     soft=im.resize((90,160)).filter(ImageFilter.GaussianBlur(1.2)).resize((W,H))
                     im=Image.blend(im,Image.blend(soft,Image.new('RGB',(W,H)),.29),alpha)
                 overlay(im,art,alpha)
-        if t<title_end:
-            overlay(im,intro,(title_end-t)*7)
+        if t<title_end and insert is None:
+            opening(im,t,heading,title_end,face,butter)
         else:
-            if not visible and plan['nameSide']!='off':
-                overlay(im,label,min(t-title_end,title_end+3.4-t)*5)
-            for i,(s,e,text,accent) in enumerate(phrases):
-                stop=min(e+.25,phrases[i+1][0]) if i+1<len(phrases) else end
-                if s<=t<stop:
-                    closing=i==len(phrases)-1
-                    cap=Image.new('RGBA',(W,150))
-                    line(cap,text,75,round((66 if closing else 61)*clamp(plan['captionScale'],.8,1.3)),accent,closing)
-                    im.paste(cap,(0,380 if visible and visible!='card' else 582),cap)
+            if insert is None and not visible and plan['nameSide']!='off':
+                overlay(im,label,min(t-title_end-.2,title_end+2.95-t)*5)
+            if insert is not None:position="low"
+            if visible:position="high"
+            for i,(s,e,text,accent,times) in enumerate(phrases):
+                stop=min(e+.31,phrases[i+1][0]-.04) if i+1<len(phrases) else end-.1
+                if s-.04<=t<stop and e>title_end-.05:
+                    speak(im,t,(times,text,accent),position,face,clamp(plan['captionScale'],.8,1.25),i==len(phrases)-1)
                     break
     enc.stdin.write(im.tobytes())
+roll.close()
 read.stdout.close()
 read.wait()
 enc.stdin.close()

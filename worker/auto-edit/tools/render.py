@@ -239,7 +239,7 @@ for n in range(offset+60):
             for i,(s,e,text,accent,times) in enumerate(phrases):
                 stop=min(e+.31,phrases[i+1][0]-.04) if i+1<len(phrases) else end-.1
                 if s-.04<=t<stop and e>title_end-.05:
-                    speak(im,t,(times,text,accent),position,face,clamp(plan['captionScale'],.8,1.25),i==len(phrases)-1)
+                    speak(im,t,(times,text,accent),position,face,clamp(plan['captionScale'],.8,1.5),i==len(phrases)-1)
                     break
     enc.stdin.write(im.tobytes())
 roll.close()

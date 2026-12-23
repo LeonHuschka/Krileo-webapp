@@ -32,4 +32,15 @@ for i, take in enumerate(takes.values(), 1):
                 words.append(dict(word="[Bild]",take=i,at=start,end=min(dur,start+1.84)))
 if not words:
     raise ValueError("Keine Sprache erkannt")
-(root/'input.json').write_text(json.dumps(dict(montage=montage,words=words,frames=frames,takes=list(takes.values()))))
+# The previous cut is reference material only, never another camera take.
+reference=[]
+old=root/'reference.mp4'
+if old.is_file():
+    length=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(old)]))
+    count=max(1,min(16,round(length)))
+    for k in range(count):
+        at=round((k+.5)*length/count,2)
+        pic=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(at),'-i',str(old),'-frames:v','1','-vf','scale=216:384:force_original_aspect_ratio=decrease','-q:v','5','-f','mjpeg','-'])
+        if pic and len(pic)<70000:
+            reference.append(dict(at=at,jpg=base64.b64encode(pic).decode()))
+(root/'input.json').write_text(json.dumps(dict(reference=reference,montage=montage,words=words,frames=frames,takes=list(takes.values()))))

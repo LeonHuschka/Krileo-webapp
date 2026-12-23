@@ -26,7 +26,7 @@ const T = {
     approved: "Approved",
     changes: "Re-Edit",
     ask: "Was soll sich ändern?",
-    placeholder: "z. B. Untertitel größer, beim Wort „Schnee“ kurz Winterwald zeigen …",
+    placeholder: "Z. B. Beim Wort „Pflege“ das Bild aus Video 2 zeigen. Den Rest so lassen.",
     send: "Re-Edit starten",
     cancel: "Abbrechen",
     sent: "AutoCut angefordert. Die neue Version erscheint hier.",
@@ -38,7 +38,7 @@ const T = {
     history: (n: number) => `Frühere Versionen (${n})`,
     show: "Ansehen",
     hide: "Ausblenden",
-    quick: ["Untertitel größer", "Ohne Einspieler", "Mehr Zooms", "Anfang kürzer", "Ruhiger schneiden", "Ohne Markierung"],
+    quick: ["Echte Fotokarten bei Aufzählungen", "Nur die gewünschte Stelle ändern", "Untertitel größer", "Ohne Einspieler", "Mehr Zooms", "Anfang kürzer", "Ruhiger schneiden", "Ohne Markierung"],
     approvedNote: "Liegt in „Fertige Schnitte“ und im Vault.",
   },
   en: {
@@ -68,7 +68,7 @@ const T = {
     history: (n: number) => `Earlier versions (${n})`,
     show: "Show",
     hide: "Hide",
-    quick: ["Bigger captions", "Fewer stickers", "Different B-roll", "Shorter start", "Calmer cut", "More pictures"],
+    quick: ["Real photo cards for lists", "Keep everything else", "Bigger captions", "Fewer stickers", "Different B-roll", "Shorter start", "Calmer cut", "More pictures"],
     approvedNote: "It is in final cuts and in the vault.",
   },
 } as const;
@@ -118,6 +118,7 @@ export function EditorOutput({
   const t = T[lang];
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [baseVersion, setBaseVersion] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -293,6 +294,17 @@ export function EditorOutput({
                       <X className="h-4 w-4" />
                     </button>
                   </div>
+                  <label className="flex items-center justify-between gap-2 text-xs text-white/75">
+                    {lang === "de" ? "Ausgangsversion" : "Base version"}
+                    <select className="rounded-lg border border-white/15 bg-zinc-900 p-2 text-white"
+                      value={baseVersion} onChange={(e) => setBaseVersion(e.target.value)}>
+                      <option value="">{lang === "de" ? "Aktuell" : "Latest"} · V{shown.version}</option>
+                      {older.map((edit) => <option key={edit.id} value={edit.version}>V{edit.version}</option>)}
+                    </select>
+                  </label>
+                  <p className="text-xs text-white/60">{lang === "de"
+                    ? "Schreib in eigenen Worten, was sich ändern soll. Nenne ein Stichwort, eine Sekunde oder eine Clipnummer."
+                    : "Describe the change in your own words. Mention a word, timestamp or clip number."}</p>
                   <textarea
                     ref={area}
                     value={notes}
@@ -317,7 +329,8 @@ export function EditorOutput({
                   <button
                     disabled={pending || !notes.trim()}
                     onClick={() =>
-                      run(() => requestEditChanges({ token, itemId, notes }), t.sent, () => {
+                      run(() => requestEditChanges({ token, itemId, notes: !baseVersion && /\b(?:Version\s*|V)\d+\b/i.test(notes) ? notes : `Basis: V${baseVersion || shown.version}\n${notes.trim()}` }), t.sent, () => {
+                        setBaseVersion("");
                         setNotes("");
                         setNotesOpen(false);
                       })

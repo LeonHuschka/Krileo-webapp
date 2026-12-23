@@ -83,7 +83,22 @@ async function cut(job) {
       throw Error(script + " · " + kind + " " + location);
     }
   }
-  const silent = /Bildmontage ohne Sprache/i.test(edit.notes || "");
+  if (job.prev?.id && edit.notes) {
+    const response = await fetch(
+      API + "/raw/" + encodeURIComponent(job.prev.id),
+      { headers: { "x-worker-session": session } },
+    );
+    if (!response.ok || !response.body)
+      throw Error("Ausgangsversion konnte nicht geladen werden");
+    await pipeline(
+      response.body,
+      fs.createWriteStream(path.join(dir, "reference.mp4")),
+    );
+  }
+  const silent =
+    /Bildmontage ohne Sprache/i.test(edit.notes || "") ||
+    (/Bildmontage|ohne Sprache/i.test(job.prev?.summary || "") &&
+      !/mit (?:Stimme|Sprache|Tonspur)/i.test(edit.notes || ""));
   if (silent) {
     const takes = fs
       .readdirSync(rawDir)
@@ -101,13 +116,18 @@ async function cut(job) {
       "Hi Schätzle, Balance Oase, Metzingen, Head Spa, " + (job.member || ""),
     );
   await tool("prepare.py", dir);
-  const { words, frames, montage } = JSON.parse(
+  const { words, frames, montage, reference } = JSON.parse(
     fs.readFileSync(path.join(dir, "input.json"), "utf8"),
   );
   log("Schnittplanung");
   const { plan, cost, input, output, model } = await call("plan", session, {
     words,
     frames,
+    reference,
+    photoKeys: Object.keys(
+      JSON.parse(fs.readFileSync(path.join(HERE, "tools/photos.json"), "utf8")),
+    ),
+    sourceIds: raws.map((r) => r.id),
     montage,
   });
   fs.writeFileSync(

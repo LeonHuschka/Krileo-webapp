@@ -2,6 +2,7 @@
 import json, sys, subprocess as sp, io, math, functools
 from pathlib import Path
 import numpy as np
+import photos
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 from fontTools.ttLib import TTFont
 from motion import camera, make_inserts, Broll, logo_parts, fly, paste, opening, speak
@@ -30,7 +31,7 @@ for seg in plan['segments'][:50]:
     a,b=seg['first'],seg['last']
     group(a,b)
     for i in range(a,b+1):
-        if i<b and words[i+1]['take']==words[i]['take'] and words[i+1]['at']-words[i]['end']<.68: continue
+        if i<b and words[i+1]['take']==words[i]['take'] and (plan.get('keepPauses') or words[i+1]['at']-words[i]['end']<.68): continue
         take=words[i]['take']
         dur=takes[take-1]['duration']
         start=max(0,words[a]['at']-.16)
@@ -109,6 +110,8 @@ for card in plan.get('cards',[])[:3]:
     if source_text:line(art,source_text,559,31,width=878)
     cards.append((start,stop,art))
 
+mode_text=plan.get("textMode","normal")
+photo_groups,photo_log=photos.prepare(root,plan,takes,spans,end,face)
 intro=plan.get("intro",{})
 first=next(iter(spans))
 last_intro=intro.get("last",first)
@@ -116,7 +119,7 @@ title_end=min(end*.32,2.4,max(.85,spans.get(last_intro,spans[first])[1]+.06))
 heading=(intro.get("small","")[:18],intro.get("large","")[:20])
 if not heading[1]:heading=("",words[first]["word"])
 shots=[(0,1,0,"low")]
-for sh in plan.get("shots",[]):
+for sh in sorted(plan.get("shots",[]),key=lambda obj:spans.get(obj["first"],(end,))[0]):
     if sh["first"] not in spans: continue
     a=spans[sh['first']][0]
     spec=(clamp(sh['zoom'],1,1.19),clamp(sh['drift'],-.07,.07),sh['position'])
@@ -183,6 +186,9 @@ for obj in plan['details'][:6]:
     details.append((s,e,mode,art))
 
 if montage: (root/'render.txt').write_text(f'Bildmontage · {len(segments)} Einstellungen')
+if photo_log:
+    with (root/'render.txt').open('a') as report:
+        report.write(' · '+', '.join(photo_log))
 read=sp.Popen(['ffmpeg','-v','error','-i',str(root/'base.mp4'),'-an','-vf','fps=30','-frames:v',str(offset),'-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
 af=f'[1:a]highpass=f=75,loudnorm=I=-15:TP=-1.5:LRA=9,aresample=48000,apad,atrim=duration={end+2.0}[a];[2:a]volume=0.62,adelay={round((end+.35)*1000)}:all=1[b];[a][b]amix=inputs=2:duration=first:normalize=0,afade=out:st={end+1.71}:d=.28[m]'.replace('d=.28','d=0.28')
 enc=sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-s','1080x1920','-pix_fmt','rgb24','-r','30','-i','-','-i',str(root/'base.mp4'),'-i',str(assets/'bowl.wav'),'-filter_complex',af,'-map','0:v','-map','[m]','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-crf','18','-c:a','aac','-b:a','192k','-movflags','+faststart',str(out)],stdin=sp.PIPE)
@@ -195,7 +201,7 @@ for n in range(offset+60):
         u=t-end
         paste(im,ring,305,420,min(1,u*3.2))
         fly(im,butter,u,True)
-        overlay(im,topic,(u-.57)*4.5)
+        if mode_text=="normal":overlay(im,topic,(u-.57)*4.5)
     else:
         buf=read.stdout.read(W*H*3)
         if len(buf)==W*H*3: last=Image.frombytes('RGB',(W,H),buf)
@@ -203,10 +209,12 @@ for n in range(offset+60):
         im,position=camera(last,t,shots)
         if im is last:im=last.copy()
         insert,blend=roll.get(t)
+        fan=any(a<=t<b for a,b,_ in photo_groups)
+        if fan:insert=None
         if insert is not None: im=Image.blend(im,insert,blend)
         visible=False
         for s,e,mode,art in details:
-            if s<=t<e and insert is None:
+            if s<=t<e and insert is None and not fan:
                 visible=mode
                 alpha=min(1,(t-s)*7,(e-t)*7)
                 if mode=='card':
@@ -215,12 +223,14 @@ for n in range(offset+60):
                 overlay(im,art,alpha)
         card_active=False
         for start,stop,art in cards:
-            if start<=t<stop:
+            if start<=t<stop and not fan and mode_text=="normal":
                 overlay(im,art,min((t-start+.05)*10,(stop-t)*10))
                 card_active=True
-        if t<title_end and insert is None:
+        if fan:
+            photos.paint(im,t,photo_groups)
+        elif t<title_end and insert is None and mode_text!="none":
             opening(im,t,heading,title_end,face,butter)
-        else:
+        elif mode_text=="normal":
             if insert is None and not visible and plan['nameSide']!='off':
                 overlay(im,label,min(t-title_end-.2,title_end+2.95-t)*5)
             if insert is not None:position="low"

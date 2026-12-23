@@ -1,3 +1,4 @@
+import { cutReference } from "@/lib/content/cut-reference";
 import { NextResponse } from "next/server";
 import { contentDb } from "@/lib/content/db";
 import { githubTokenOk, issueSession } from "@/lib/content/worker-auth";
@@ -16,19 +17,12 @@ export async function POST(req: Request) {
   const { data: found } = await db.from("content_items").select("*").eq("id", edit.item_id).single<ContentItem>();
   if (!found) return NextResponse.json({ job: null });
   const item = found;
-  const [{ data: member }, { data: raws }, { data: prev }] = await Promise.all([
+  const [{ data: member }, { data: raws }, prev] = await Promise.all([
     item.member_id
       ? db.from("content_members").select("name").eq("id", item.member_id).maybeSingle<{ name: string }>()
       : Promise.resolve({ data: null }),
     db.from("content_uploads").select("drive_file_id, name").eq("item_id", item.id).eq("kind", "raw").order("created_at"),
-    db
-      .from("content_edits")
-      .select("version, summary")
-      .eq("item_id", item.id)
-      .eq("status", "fertig")
-      .lt("version", edit.version)
-      .order("version", { ascending: false })
-      .limit(1),
+    cutReference(edit),
   ]);
   return NextResponse.json(
     {
@@ -47,7 +41,7 @@ export async function POST(req: Request) {
         },
         member: member?.name ?? null,
         raws: (raws ?? []).map((r: { drive_file_id: string; name: string | null }) => ({ id: r.drive_file_id, name: r.name })),
-        prev: prev?.[0] ?? null,
+        prev: prev ? {version: prev.version, id: prev.drive_file_id, summary: prev.summary} : null,
       },
     },
     { headers: { "cache-control": "no-store" } },

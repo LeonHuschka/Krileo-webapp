@@ -1,3 +1,4 @@
+import { cutReference } from "@/lib/content/cut-reference";
 import { NextResponse } from "next/server";
 import { contentDb } from "@/lib/content/db";
 import { streamFile } from "@/lib/content/drive";
@@ -19,7 +20,7 @@ export async function GET(req: Request, { params }: { params: { fileId: string }
     .eq("kind", "raw")
     .eq("drive_file_id", params.fileId)
     .maybeSingle();
-  if (!up) return new NextResponse(null, { status: 404 });
+  if (!up && (await cutReference(job.edit))?.drive_file_id !== params.fileId) return new NextResponse(null, { status: 404 });
   const upstream = await streamFile(params.fileId, null);
   const headers = new Headers();
   for (const h of ["content-type", "content-length"]) {

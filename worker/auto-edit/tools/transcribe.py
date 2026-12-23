@@ -16,10 +16,18 @@ try:
         ws = [{'w': w['word'], 's': round(w['start'], 2), 'e': round(w['end'], 2)} for seg in r['segments'] for w in seg.get('words', [])]
         return r['text'].strip(), ws
 except ImportError:
+    import numpy as np
     from faster_whisper import WhisperModel
     model = WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')
     def words_of(f):
-        segs, _ = model.transcribe(f, language='de', word_timestamps=True, initial_prompt=prompt, vad_filter=False)
+        # Decode containers with the same FFmpeg as the renderer. Feed Whisper
+        # normalized mono samples directly, including HEVC phone recordings.
+        pcm = subprocess.check_output([
+            "ffmpeg", "-nostdin", "-v", "error", "-i", f, "-vn", "-map", "0:a:0",
+            "-ac", "1", "-ar", "16000", "-f", "f32le", "-"
+        ])
+        audio = np.frombuffer(pcm, dtype="<f4").copy()
+        segs, _ = model.transcribe(audio, language='de', word_timestamps=True, initial_prompt=prompt, vad_filter=False)
         segs = list(segs)
         ws = [{'w': w.word, 's': round(w.start, 2), 'e': round(w.end, 2)} for s in segs for w in (s.words or [])]
         return ''.join(s.text for s in segs).strip(), ws
